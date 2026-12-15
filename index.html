@@ -42,9 +42,9 @@ function mushroom(){
  path('M-25 4C-28-28 15-38 25-4Q32 11 6 8Q-2 6-13 10Q-25 12-25 4',grad(-23,34,'#ffcc7b','#c36432','#9b3d18'),ink,3);
  shine(-11,-11,7,3,-.7);shine(0,-16,3,2);oval(11,-6,5,4,'#f8bc6c')
 }
-const food={t:tomato,l:lettuce,m:mushroom};
+const food={t:tomato,l:lettuce,m:mushroom,f:strawberry,b:blueberry,n:banana};
 function pieces(k){
- const v={t:['#ff5941','#ffca74'],l:['#92d337','#d9f76e'],m:['#bf6433','#ffe7ac']}[k];
+ const v={f:['#fd4161','#ffaaa2'],n:['#ffbf1d','#fff1b8'],b:['#7244ab','#ac90eb'],t:['#ff5941','#ffca74'],l:['#92d337','#d9f76e'],m:['#bf6433','#ffe7ac']}[k];
  for(let [x,y,a] of [[0,-8,.2],[-12,1,-.4],[10,5,.4],[-5,10,.1]])at(x,y,1,a,()=>{rect(-10,-7,20,14,5,v[0],ink,2);rect(-7,-6,14,6,3,v[1])})
 }
 function plate(x,y,s=1){at(x,y,s,0,()=>{
@@ -52,6 +52,8 @@ function plate(x,y,s=1){at(x,y,s,0,()=>{
 })}
 function dish(code,s=1){at(0,0,s,0,()=>{
  let soup=code[0]=='s', f=code.slice(1);
+ if(code[0]==='j')return juice(f);
+ if(code[0]==='o')return toast(f);
  if(soup){
  path('M-38-7Q-33 28 0 27Q32 27 38-7Z',grad(-5,35,'#fff','#a5d5e0'),ink,3);
  stroke('M-31 7Q-4 29 31 7','#5495b6',3);
@@ -87,6 +89,9 @@ function canopy(x,y,s,shade){
  at(x,y,s,0,()=>{
  oval(6,23,95,82,'#24452444');
  const palette=shade?['#184b40','#236043','#338452','#4c9b50','#83bd50']:['#245a39','#338345','#64aa43','#90c947','#c2e962'];
+ if(gardens[level]){
+ const [a,b,d,e,f]=gardens[level];palette.splice(0,5,...(shade?[a,a,b,d,e]:[a,b,d,e,f]))
+ }
  if(level===1)palette.splice(0,5,...(shade?['#763f31','#a54c2c','#dc6c2f','#f39636','#ffbc38']:['#b25225','#de7927','#f2a631','#ffcf43','#ffe891']));
  if(level===2)palette.splice(0,5,...(shade?['#192842','#19375b','#274465','#37567d','#46749e']:['#163450','#195365','#256779','#27888a','#57b5a5']));
  for(let i=0;i<3;i++){
@@ -248,7 +253,7 @@ function floorBase(){
 }
 function scene(W,H,lv){
  meadow(W,H,lv);
- if(lv>0)rect(720-W/2,450-H/2,W,H,0,lv===1?'#f3902326':'#14113c5c');
+ if(lv>0)rect(720-W/2,450-H/2,W,H,0,levels[lv].night?'#14113c5c':lv===1?'#f3902326':gardens[lv][3]+'29');
  floorBase();
  for(let i=0;i<=8;i++)for(let j=0;j<=5;j++){
  if(i>0&&i<8&&j>0&&j<5)continue;
@@ -261,17 +266,20 @@ function scene(W,H,lv){
  case 'cut':board();break;
  case 'plate':for(let j=0;j<4;j++)plate(0,11-j*6,1.08);break;
  case 'trash':trash();break;
+ case 'blender':blender('',false);break;
+ case 'oven':oven('',false);break;
  case 'pot':stove(false,'',0);break;
  case 'serve':case 'bell':break;
  }
  }else if(j===0){
- [()=>plant(0,4,1,true),tea,()=>at(0,3,.88,0,bottles),null,lv===2?()=>lantern(0,0):utensils,null,cloth,sink,()=>plant(0,0,1.1,true)][i]()
+ [()=>plant(0,4,1,true),tea,()=>at(0,3,.88,0,bottles),()=>plant(0,0,.9,true),levels[lv].night?()=>lantern(0,0):utensils,tea,cloth,sink,()=>plant(0,0,1.1,true)][i]()
  }else if(j===5){
- [()=>plant(0,12,.81,false),lv===2?()=>lantern(0,0):bread,cloth,null,tea,null,bottles,basket,lv===2?()=>lantern(0,0):()=>plant(0,9,.86,false)][i]()
+ [()=>plant(0,12,.81,false),levels[lv].night?()=>lantern(0,0):bread,cloth,null,tea,null,bottles,basket,levels[lv].night?()=>lantern(0,0):()=>plant(0,9,.86,false)][i]()
  }else if(i===0){if(j===3)cloth();else plant(0,7,.97,true)}
  else {if(j===1)bread();else if(j===4)cloth()}
  })
  }
+ if(lv===9){garland(403,762);garland(1037,762)}
  let sv=stations.find(a=>a.type==='serve');
  at(sv.x,sv.y,1,0,()=>{
  rect(-50,-131,100,171,9,'#299484',ink,3);rect(-45,-127,90,162,6,'#53ca97','#baffb9',3);
@@ -397,7 +405,9 @@ function ambient(){
  let x=720+Math.sin(i*62.106)*stageW*.52+Math.sin(t+i)*26;
  let y=(i*315+t*(13+2*(i%7)))%(stageH+60)-stageH*.5+408;
  if(x>210&&x<1230&&y>135&&y<770)continue;
- if(level===2){let r=3+Math.sin(t*2+i)*1.5;circle(x,y,r*3,'#ffff8744');circle(x,y,r,'#fffca4')}
+ if(level===6){circle(x,y,4,'#ffffffce');circle(x,y,7,'#ffffff4a')}
+ else if(level===3||level===5)flower(x,y,.74,level===3?'#ffefeb':'#fff2a2');
+ else if(levels[level].night){let r=3+Math.sin(t*2+i)*1.5;circle(x,y,r*3,'#ffff8744');circle(x,y,r,'#fffca4')}
  else at(x,y,.45,Math.sin(t*1.7+i)*1.4,()=>{
  oval(0,0,18,8,level===1?'#ffb432':'#daf46a',level===1?'#c06326':'#699c29',2);
  stroke('M-20 3L10-2',level===1?'#cd6020':'#739c24',2)
@@ -405,16 +415,124 @@ function ambient(){
  }
 }
 
+function strawberry(){
+ path('M0-15C-31-26-28 9-5 24Q0 28 6 23C27 6 32-25 0-15Z',grad(-17,44,'#ff897b','#ff3154','#c61649'),ink,3);
+ path('M0-15L-16-22L-11-13L-18-9L-6-9L0-4L5-11L16-10L12-17L16-21L4-18L4-25H-1Z','#73c948','#39602c',2);
+ for(let [x,y] of [[-13,-1],[10,-2],[-6,6],[5,8],[0,16]])oval(x,y,1.6,2.4,'#ffed98');
+ shine(-14,-5)
+}
+function blueberry(){
+ leaf(3,-4,.95,.75,1);
+ for(let [x,y] of [[-10,-8],[11,4],[-9,11]]){
+ circle(x,y,13.8,grad(y-13,29,'#9abaff','#575ad2','#393177'),ink,2.6);
+ star(x+2,y-4,6,'#332a69','#29225d',1);shine(x-6,y-5,3,2)
+ }
+}
+function banana(){
+ path('M-25 8Q5 15 10-17L10-25L18-24L18-16C39 13 2 37-24 16Z',grad(-17,42,'#ffea67','#ffcb23','#ea8c16'),ink,3);
+ stroke('M-16 14Q10 21 17-6','#fff4a1',3);
+ rect(9,-26,10,7,2,'#956129',ink,2);circle(-23,12,3,ink)
+}
+function juiceColor(f){
+ return {b:'#8272de',f:'#fa507c',n:'#ffcf38',bf:'#ce60c3',fn:'#ff9773',bn:'#bd93ef',bfn:'#f06aa7'}[f]
+}
+function garnish(f,y){
+ [...f].forEach((k,i)=>at((i-(f.length-1)/2)*18,y,f.length>2?.46:.59,i*.25-.1,food[k]))
+}
+function juice(f){
+ stroke('M7-5L15-32H26',ink,8);stroke('M7-5L15-32H26','#ff6757',4);
+ path('M-25-17L-19 25Q0 32 19 25L25-17Z','#e1fff9',ink,3);
+ path('M-20-11L-15 21Q0 26 15 21L20-11Z',f.length===3?grad(-12,37,'#ffd331','#ff537b','#865bda'):juiceColor(f));
+ oval(0,-16,25,7,'#fff8d5',ink,3);oval(0,-14,21,4,juiceColor(f));
+ shine(-13,4,2.5,10,-.14);garnish(f,-15)
+}
+function toast(f){
+ plate(0,6,.91);
+ at(0,0,1,-.1,()=>{
+ path('M-26-4C-44-29-15-29 0-24C19-31 43-24 26-4L25 17Q24 23 15 23H-16Q-26 23-26 15Z','#cf742f',ink,3);
+ rect(-22,-19,44,36,8,'#ffe29b','#fcad45',2);
+ rect(-17,-15,34,26,9,f.includes('f')?'#f8757c':'#ffc448');
+ garnish(f,-4)
+ })
+}
+function oven(f,hot){
+ shadow(0,32,49,10);
+ rect(-46,-40,92,76,11,'#b95332',ink,3);
+ rect(-46,-44,92,72,11,grad(-44,72,'#ffb256','#f66e39'),ink,3);
+ rect(-38,-32,59,51,7,hot?'#82362b':'#463747',ink,3);
+ if(f){
+ rect(-35,-28,53,44,5,hot?grad(-28,45,'#ef5140','#ffbf43'):'#ecb977');
+ at(-8,-5,.7,0,()=>toast(f))
+ }else stroke('M-27-5L-15-17M-27 8L-11-8','#867076',3);
+ rect(-30,-36,43,8,4,'#fff3d0',ink,2);
+ for(let y of [-20,6]){circle(33,y,8,cream,ink,2);stroke('M33 '+y+'l2-5',line,2)}
+}
+function blender(f,hot){
+ shadow(0,26,44,13);
+ rect(-34,1,68,34,10,'#39b9aa',ink,3);
+ rect(-33,1,66,11,5,'#a4f9de',ink,2);
+ circle(0,22,8,hot?gold:cream,ink,2);
+ at(hot?Math.sin(t*55)*2:0,0,1,0,()=>{
+ rect(17,-40,24,30,9,'#b7e8e1',ink,3);rect(24,-34,10,17,4,'#ffcd83',ink,2);
+ path('M-32-47H31L23 1Q0 10-23 1Z','#ccf5f8',ink,3);
+ if(f){path('M-26-33Q0-26 26-33L20-2Q0 5-19-2Z',juiceColor(f));garnish(f,-17)}
+ shine(-19,-20,3,13,-.14);
+ rect(-13,-61,26,13,5,'#36b3a4',ink,3);
+ rect(-35,-51,70,12,6,'#5cdec1',ink,3)
+ })
+}
+const gardens=[
+ null,null,null,
+ ['#9a405b','#dc6482','#f889a4','#ffafbc','#ffdfcf'],
+ ['#875022','#c47423','#e9a533','#f7cb4e','#fff18c'],
+ ['#593b83','#8752aa','#ac71d1','#d69aed','#fad0ff'],
+ ['#396278','#548fa1','#9dcedb','#d1ecf3','#f5fcff'],
+ ['#1b6555','#199564','#57bd6d','#9adf57','#e3f977'],
+ ['#123638','#185748','#1a7165','#319976','#98c84a'],
+ ['#281f57','#3e3478','#6149a0','#9365c7','#da8bf2']
+];
+function garland(x,y){
+ at(x,y,1,0,()=>{
+ stroke('M-133-18Q0 36 133-18',ink,3);
+ for(let i=-3;i<=3;i++){
+ const dx=37*i,dy=15-dx*dx*.00154;
+ circle(dx,dy,14,'#ffe6844d');circle(dx,dy,8,['#ff906a','#fff5a2','#79fff1','#ffb2e0'][i+3>3?3-i:i+3],ink,2);shine(dx-2,dy-2,3,2)
+ }
+ })
+}
+
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),bg=document.createElement('canvas');
 let portrait,pinned,width,height,scale,ratio,stageW,stageH,ux,uiW,uiH;
-let stations=[],orders=[],p,level,mode,seconds,score,served,started,customer,serial,fx=[],note,job,auto,hover,focus,buttons=[],keys={},sound=true,ac,stars=[0,0,0],t=0;
-const names={t:'番茄',l:'生菜',m:'蘑菇'}, dishes={at:'番茄沙拉',al:'生菜沙拉',alt:'双拼沙拉',st:'番茄浓汤',sm:'蘑菇浓汤',smt:'双鲜浓汤'};
+let stations=[],orders=[],p,level,mode,seconds,score,served,started,customer,serial,fx=[],note,job,auto,hover,focus,buttons=[],keys={},sound=true,ac,stars,t=0;
+const names={t:'番茄',l:'生菜',m:'蘑菇',f:'草莓',b:'蓝莓',n:'香蕉'};
+const dishes={
+ at:'番茄沙拉',al:'生菜沙拉',alt:'双拼沙拉',st:'番茄浓汤',sm:'蘑菇浓汤',smt:'双鲜浓汤',
+ jf:'草莓果汁',jb:'蓝莓果汁',jn:'香蕉果汁',jbf:'双莓果汁',jfn:'莓蕉果汁',jbn:'蓝蕉果汁',jbfn:'彩虹果汁',
+ ot:'番茄吐司',om:'蘑菇吐司',omt:'双鲜吐司',of:'草莓吐司',on:'香蕉吐司',ofn:'莓蕉吐司'
+};
+const machines={
+ plate:{prefix:'a',time:0,name:'餐盘',put:'装盘',get:'端盘'},
+ pot:{prefix:'s',time:4.5,name:'汤锅',put:'煮汤',get:'盛汤',busy:'熬煮中'},
+ oven:{prefix:'o',time:5,name:'烤箱',put:'烘烤',get:'取吐司',busy:'烘烤中'},
+ blender:{prefix:'j',time:3,name:'果汁机',put:'榨汁',get:'取果汁',busy:'榨汁中'}
+};
 const levels=[
- {title:'林间小馆',limit:120,goal:4,menu:['at','al','alt','alt','alt','at','al'],intro:'切好食材，放上餐盘，端给客人。'},
- {title:'暖汤工坊',limit:120,goal:5,menu:['st','sm','smt','smt','smt','st','sm'],intro:'切好食材放入锅中，煮好就可以直接出餐。'},
- {title:'星夜高峰',limit:115,goal:7,menu:['alt','sm','smt','al','st','smt','alt','at','sm'],intro:'沙拉和浓汤一起做。煮汤时可以去备菜。'}
+ {title:'林间小馆',limit:120,goal:4,menu:['at','al','alt','alt','alt','at','al'],intro:'切好食材，放上餐盘，端给客人。',stock:'tl',line:'a-a',patience:65},
+ {title:'暖汤工坊',limit:120,goal:5,menu:['st','sm','smt','smt','smt','st','sm'],intro:'切好食材放入锅中，煮好就可以直接出餐。',stock:'tm',line:'s-s',patience:60},
+ {title:'星夜高峰',limit:115,goal:7,menu:['alt','sm','smt','al','st','smt','alt','at','sm'],intro:'沙拉和浓汤一起做。煮汤时可以去备菜。',stock:'tlm',line:'aass',patience:42,night:true},
+ {title:'樱花果吧',limit:110,goal:8,menu:['jf','jb','jbf','jbf','jb','jf','jbf','jbf'],intro:'水果直接放进果汁机，等 3 秒就能取果汁。',stock:'fb',line:'j-j',patience:34},
+ {title:'麦香烘房',limit:128,goal:7,menu:['ot','om','omt','ot','omt','om','omt'],intro:'切好配料放入烤箱，面包已备好，烤 5 秒就行。',stock:'mt',line:'o-o',patience:48},
+ {title:'紫藤早市',limit:140,goal:9,menu:['of','jn','ofn','jfn','on','jf','ofn','jfn','on'],intro:'做吐司先切水果，榨汁直接放整颗水果。',stock:'fn',line:'jjoo',patience:38},
+ {title:'雪松暖屋',limit:150,goal:9,menu:['sm','ot','smt','omt','om','st','omt','smt','ot'],intro:'带 +5s 的订单，耐心条剩一半以上时送达可加时。',stock:'tm',line:'soso',patience:42,bonus:true},
+ {title:'彩虹果园',limit:140,goal:10,menu:['jbf','jbn','jbfn','jfn','jb','jbfn','jbf','jfn','jbfn','jbn'],intro:'彩虹果汁要三种水果，放进同一台果汁机。',stock:'bfn',line:'jjj',patience:31,bonus:true},
+ {title:'萤火野餐',limit:160,goal:10,menu:['alt','omt','sm','at','smt','om','alt','smt','omt','at'],intro:'分清餐盘、烤箱和汤锅，优先做加时订单。',stock:'mlt',line:'aoss',patience:39,night:true,bonus:true},
+ {title:'星光盛宴',limit:175,goal:12,menu:['jf','alt','smt','omt','of','sm','alt','jf','omt','smt','of','alt'],intro:'草莓在上方。直接榨汁，或切好后烤成吐司。',stock:'tlmf',line:'ajos',patience:36,night:true,bonus:true}
 ];
-try{let saved=JSON.parse(localStorage.getItem('bunny-stove-v1'));if(Array.isArray(saved)&&saved.length===3)stars=saved}catch{}
+stars=levels.map(()=>0);
+try{
+ const saved=JSON.parse(localStorage.getItem('bunny-stove-v1'));
+ if(Array.isArray(saved))stars=stars.map((_,i)=>[1,2,3].includes(saved[i])?saved[i]:0)
+}catch{}
 const distance=(x,y,a,b)=>Math.hypot(x-a,y-b),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function resize(){
  portrait=innerWidth<innerHeight;
@@ -443,20 +561,22 @@ function init(i){
  let x=272+col*112,y=219+row*88;
  stations.push({type,x,y,k,ax:clamp(x,369,1071),ay:row===0?380:row===5?608:y+49,contents:'',cook:0})
  }
- station('supply',0,1,'t');station('supply',0,2,i===1?'m':'l');
- if(i===2)station('supply',0,3,'m');
+ const {stock,line}=levels[i];
+ [...stock].forEach((k,n)=>n<3?station('supply',0,n+1,k):station('supply',2,0,k));
  station('trash',0,4);
- station('cut',3,0);station('cut',5,0);
+ if(levels[i].menu.some(code=>code[0]!=='j')){station('cut',3,0);station('cut',5,0)}
  station('serve',8,3);
- if(i!==1){station('plate',3,5);station('plate',i===2?4:5,5)}
- if(i>0){station('pot',i===1?3:5,5);station('pot',i===1?5:6,5)}
+ [...line].forEach((prefix,n)=>{
+ if(prefix==='-')return;
+ station(Object.keys(machines).find(k=>machines[k].prefix===prefix),3+n,5)
+ });
  for(let j=0;j<3;j++)newOrder();
  if(width)background()
 }
 function newOrder(){
- const menu=levels[level].menu;
- let code=menu[serial%menu.length],life=(level===0?65:level===1?60:42)+(code.length-2)*13;
- orders.push({code,life,left:life,id:serial++})
+ const {menu,patience,bonus}=levels[level];
+ let code=menu[serial%menu.length],life=patience+(code.length-2)*13;
+ orders.push({code,life,left:life,bonus:bonus&&serial%3===0,id:serial++})
 }
 function audioOn(){
  if(!sound)return;
@@ -485,35 +605,40 @@ function act(s){
  if(h&&h[0]!=='r')return say('手上有菜啦，先放下或丢弃');
  p.hand=h==='r'+s.k?null:'r'+s.k;tone([490,680],.06)
  }else if(s.type==='cut'){
- if(!h||h[0]!=='r')return say('先从左边拿一份新鲜食材');
+ if(!h||h[0]!=='r')return say('先拿一份新鲜食材');
+ if(!levels[level].menu.some(code=>code[0]!=='j'&&code.slice(1).includes(k)))return say('整颗水果直接放进果汁机');
  job={s,elapsed:0,duration:1.05};p.dy=-1;p.dx=0;p.moving=false;keys={};tone([238],.06,'triangle')
  }else if(s.type==='trash'){
  if(!h)return say('手里没有可丢弃的食物');
  p.hand=null;tone([348,156])
  }else if(s.type==='serve'){
  let idx=orders.findIndex(o=>o.code===h);
- if(idx<0)return say(h&&'as'.includes(h[0])?'没有匹配的订单，可以丢到回收桶':'做好餐点再来出餐吧');
- let order=orders.splice(idx,1)[0],reward=10+Math.ceil(order.left/order.life*10)+(h.length===3?10:0);
+ if(idx<0)return say(h&&'asjo'.includes(h[0])?'没有匹配的订单，可以丢到回收桶':'做好餐点再来出餐吧');
+ let order=orders.splice(idx,1)[0],reward=10+Math.ceil(order.left/order.life*10)+(h.length-2)*10;
+ if(order.bonus&&order.left>=order.life/2){
+ seconds+=5;fx.push({x:s.x,y:s.y-30,age:0,label:'+5 秒'})
+ }
  if(order.id===pinned)pinned=null;score+=reward;served++;customer++;p.hand=null;
  fx.push({x:s.x,y:s.y-80,age:0,label:'+'+reward});burst(s.x,s.y-40,16);tone([523,659,784,1047],.08);newOrder();
  if(served>=levels[level].goal)finish(true)
  }else{
- let soup=s.type==='pot',prefix=soup?'s':'a';
+ const machine=machines[s.type],{prefix,name,time}=machine;
  if(!h){
- if(!s.contents)return say(soup?'把切好的食材放进汤锅':'把切好的食材放到盘子上');
- if(s.cook>0)return say('汤还在煮，可以先去备菜');
- let code=prefix+s.contents;
- if(!dishes[code])return say('还要加另一种食材');
- p.hand=code;s.contents='';tone([659,880]);return
+ if(!s.contents)return say(prefix==='j'?'把整颗水果放进果汁机':'先把切好的食材放进'+name);
+ if(s.cook>0)return say(machine.busy+'，可以先去备菜');
+ p.hand=prefix+s.contents;s.contents='';tone([659,880]);return
  }
- if(h[0]!=='c')return say(h[0]==='r'?'先去上方的砧板切菜':'端到右边绿色出餐台');
- let mix=[...s.contents+k].sort().join('');
- if(!dishes[prefix+mix])return say(soup?'汤锅只放番茄和蘑菇，同种食材放一份':'沙拉只放番茄和生菜，同种食材放一份');
- s.contents=mix;p.hand=null;s.cook=soup?4.5:0;burst(s.x,s.y-15,5);tone(soup?[294,440,588]:[633,890],.06)
+ if(!['r','c'].includes(h[0]))return say('端到右边绿色出餐台');
+ if(h[0]==='r'&&prefix!=='j')return say('先去上方的砧板切菜');
+ if(h[0]==='c'&&prefix==='j')return say('果汁机要用整颗水果');
+ const mix=[...s.contents+k].sort().join('');
+ if(!dishes[prefix+mix])return say(s.contents.includes(k)?'每种食材只放一份':'配料不匹配，点菜谱查看做法');
+ s.contents=mix;p.hand=null;s.cook=time;burst(s.x,s.y-15,5);tone(time?[294,440,588]:[633,890],.06)
+
  }
 }
 function finish(win){
- mode=win?'win':'lose';keys={};auto=null;p.moving=false;
+ mode=win?'win':'lose';keys={};job=auto=null;p.moving=false;
  if(win){
  let n=1+(seconds>=levels[level].limit*.18)+(seconds>=levels[level].limit*.4);
  stars[level]=Math.max(stars[level],n);p.result=n;
@@ -521,36 +646,34 @@ function finish(win){
  burst(720,330,30);tone([523,659,784,1047,1319],.14)
  }else tone([392,330,294,196],.18)
 }
+// Pick a compatible worktop, preferring a partial recipe over an empty spot.
 function suggest(){
- let priority=[...orders].sort((a,b)=>(b.id===pinned)-(a.id===pinned));
- let h=p.hand,list=type=>stations.filter(s=>s.type===type);
- if(!h){
- let fallback=null;
- for(let o of priority){
- let ss=list(o.code[0]==='s'?'pot':'plate'),want=o.code.slice(1);
- let ready=ss.find(s=>s.contents===want);
+ const priority=[...orders].sort((a,b)=>(b.id===pinned)-(a.id===pinned));
+ const h=p.hand,list=type=>stations.filter(s=>s.type===type);
+ const kitchen=stations.filter(s=>machines[s.type]);
+ if(h&&!'rc'.includes(h[0]))return list(matching(h[0],h.slice(1))?'serve':'trash')[0];
+ let wait=null;
+ for(const order of priority){
+ const prefix=order.code[0],want=order.code.slice(1);
+ const slots=kitchen.filter(s=>machines[s.type].prefix===prefix);
+ const ready=slots.find(s=>s.contents===want);
  if(ready){
- if(!ready.cook)return ready;
- fallback??=ready;continue
+ if(!h&&!ready.cook)return ready;
+ wait??=ready;continue
  }
- let part=ss.find(s=>s.contents&&want.includes(s.contents));
- if(part||ss.some(s=>!s.contents)){
- let item=[...want].find(k=>!part?.contents.includes(k));
- return list('supply').find(a=>a.k===item)
+ if(h&&(!want.includes(h[1])||(h[0]==='c'&&prefix==='j')))continue;
+ const part=slots.find(s=>s.contents&&[...s.contents].every(k=>want.includes(k))&&(!h||!s.contents.includes(h[1])));
+ const slot=part||slots.find(s=>!s.contents);
+ if(!slot)continue;
+ if(!h){
+ const next=[...want].find(k=>!slot.contents.includes(k));
+ return list('supply').find(s=>s.k===next)
  }
+ if(h[0]==='r'&&prefix!=='j')return list('cut').sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
+ return slot
  }
- return fallback||[...list('plate'),...list('pot')].find(s=>s.contents)
- }
- if(h[0]==='r')return list('cut').sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
- if(h[0]==='c'){
- for(let o of priority.filter(o=>o.code.includes(h[1]))){
- let ss=list(o.code[0]==='s'?'pot':'plate');
- let target=ss.find(s=>s.contents&&[...s.contents+h[1]].sort().join('')===o.code.slice(1))||(!ss.some(s=>s.contents===o.code.slice(1))&&ss.find(s=>!s.contents));
- if(target)return target
- }
- return list(h[1]==='m'||level===1?'pot':'plate').find(s=>!s.contents)||list('trash')[0]
- }
- return list(matching(h[0],h.slice(1))?'serve':'trash')[0]
+ if(!h)return wait||kitchen.find(s=>s.contents);
+ return h[0]==='r'?list('supply').find(s=>s.k===h[1]):list('trash')[0]
 }
 function near(){
  let min=84,r=null;
@@ -558,12 +681,12 @@ function near(){
  return r
 }
 function action(s){
+ const m=machines[s.type];
+ if(m)return !p.hand&&s.contents?(s.cook?m.busy:m.get):m.put;
  switch(s.type){
  case 'supply':return (p.hand==='r'+s.k?'放回':'拿')+names[s.k];
  case 'trash':return '丢弃';
  case 'cut':return '切菜';
- case 'plate':return !p.hand&&s.contents?'端盘':'装盘';
- case 'pot':return !p.hand&&s.contents?(s.cook?'熬煮中':'盛汤'):'煮汤';
  case 'serve':return '出餐'
  }
 }
@@ -621,7 +744,7 @@ function pill(text,x,y,bg=cream,fg=ink,size=18){
 }
 function guide(){
  const s=suggest();
- if(job||!s||s.cook>0)return null;
+ if(job||!s||s.cook>0&&!p.hand)return null;
  let [dx,dy,a]=s.type==='serve'?[-82,0,0]:s.y<250?[0,99,-Math.PI/2]:s.y>600?[0,98,-Math.PI/2]:[80,0,Math.PI];
  let pulse=4*Math.sin(t*5);
  return {x:s.x+dx+pulse*Math.cos(a),y:s.y+dy+pulse*Math.sin(a),a,s}
@@ -631,6 +754,8 @@ function work(){
  let target=guide();
  for(let s of stations){
  let {x,y}=s;
+ if(s.contents&&s.type==='blender')at(x,y,1,0,()=>blender(s.contents,s.cook>0));
+ if(s.contents&&s.type==='oven')at(x,y,1,0,()=>oven(s.contents,s.cook>0));
  if(s.type==='pot'&&s.contents){
  at(x,y,1,0,()=>stove(true,s.contents,t));
  for(let j=0;j<3;j++){
@@ -642,8 +767,8 @@ function work(){
  if(s.type==='plate'&&s.contents)at(x,y-14,1.07,0,()=>dish('a'+s.contents));
  if(s.contents){
  rect(x-38,y+7,76,32,14,cream,ink,2);
- [...s.contents].forEach((item,i)=>at(x+(i-(s.contents.length-1)/2)*32,y+23,.51,0,food[item]));
- if(s.cook)bar(x-40,y+32,80,1-s.cook/4.5,10)
+ [...s.contents].forEach((item,i)=>at(x+(i-(s.contents.length-1)/2)*25,y+23,.46,0,food[item]));
+ if(s.cook)bar(x-40,y+32,80,1-s.cook/machines[s.type].time,10)
  }
  if(s.type==='serve')for(let i=0;i<2;i++)arrow(x-15+i*28+Math.sin(t*4)*4,y+2,1,0);
  if(s===focus||s===hover||s===auto?.s){
@@ -657,8 +782,8 @@ function work(){
  }
  guest(1295,529,customer,t);
  for(let s of stations){
- if(['plate','pot','cut','serve','trash'].includes(s.type)){
- let tag={plate:'装盘',cut:'切菜',pot:'煮汤',serve:'出餐',trash:'回收'}[s.type];
+ if(s.type!=='supply'){
+ let tag=machines[s.type]?.put||{cut:'切菜',serve:'出餐',trash:'回收'}[s.type];
  rect(s.x-29,s.y+49,58,26,8,s.type==='serve'?'#24785e':'#8b492c',ink,2.5);
  txt(tag,s.x,s.y+63,16,'#fff6d6')
  }
@@ -670,7 +795,7 @@ function work(){
  let s=hover||focus;
  if(s){
  let x=s.x,y=s.y;
- if(s.type==='supply')pill(action(s),x-106,y);
+ if(s.type==='supply'&&y>250)pill(action(s),x-106,y);
  else if(s.type==='trash')pill(action(s),x,y+63);
  else if(s.type==='serve')pill(action(s),x,y+63);
  else pill(action(s),x,y+62)
@@ -709,13 +834,23 @@ function receipt(o,x){
  path(d,'#f6c97d',ink,4);
  at(0,-5,1,0,()=>path(d,pinned===o.id?'#ffe895':'#fff8e3',pinned===o.id?'#f89b19':ink,3));
  rect(-68,-4,136,14,1,'#e5b47a');
+ const bonus=o.bonus&&o.left>=o.life/2;
  bar(-60,6,120,o.left/o.life,13);
+ if(bonus){
+ stroke('M0 6V19',ink,2);
+ rect(-67,73,43,21,9,gold,ink,2);
+ txt('+5s',-46,84,15)
+ }
  at(-33,52,.83,-.05,()=>dish(o.code));
  txt(dishes[o.code].slice(0,2),30,41,20);txt(dishes[o.code].slice(2),30,64,20);
- c.setLineDash([4,5]);stroke('M-60 81H60','#cca479',2);c.setLineDash([]);
+ c.setLineDash([4,5]);stroke(bonus?'M-21 81H60':'M-60 81H60','#cca479',2);c.setLineDash([]);
  let list=[...o.code.slice(1)];
- list.forEach((v,i)=>at((i-(list.length-1)/2)*47,104,.72,0,food[v]));
- if(list.length>1)txt('+',0,105,16,line)
+ const gap=list.length===3?42:49;
+ list.forEach((v,i)=>{
+ let x=(i-(list.length-1)/2)*gap;
+ at(x,106,list.length===3?.57:.66,0,food[v]);
+ if(i)txt('+',x-gap/2,105,14,line)
+ })
  })
 }
 function sign(){
@@ -724,7 +859,7 @@ function sign(){
  box(-137,21,274,70,17,grad(21,70,'#ffcd76','#e48a42'),'#9f542a');
  rect(-130,28,260,55,12,null,'#ffde91',3);
  for(let x of [-116,116])circle(x,54,4,line,ink,2);
- txt('第 '+(level+1)+' 关',-68,55,22,ink);
+ txt('第 '+(level+1)+' 关',-68,55,level===9?19:22,ink);
  rect(-21,39,3,30,1,'#9f542a');
  txt(levels[level].title,47,55,26,ink);
  rect(-88,82,176,42,20,'#763e26',ink,3);
@@ -750,6 +885,9 @@ function hud(){
  icon(uiW-60,y,30,soundIcon,()=>{sound=!sound;audioOn();tone([523,784])});
  at(uiW/2,y,1,0,()=>{
  rect(-355,-29,710,59,27,'#422c21e8','#381f1bd9',3);
+ if(!started&&level>=3){
+ at(-302,0,.75,0,book);txt(levels[level].intro,20,1,22,cream);return
+ }
  key(-275,0,'W A S D',93);txt('移动',-193,1,19,cream);
  key(-93,0,'Space',85);txt('互动',-18,1,19,cream);
  key(81,0,'Shift',71);txt('冲刺',148,1,19,cream);
@@ -767,41 +905,47 @@ function panel(){
  rect(0,0,uiW,uiH,0,'#26162295');
  at(uiW/2,uiH/2,1,0,()=>{
  let win=mode==='win',end=win||mode==='lose',help=mode==='help',choose=mode==='levels';
- let h=help?514:choose?458:390,w=help?686:540;
+ let h=help?514:choose?638:390,w=help?806:choose?940:540;
  box(-w/2,-h/2,w,h,32,'#fff3d5','#e09047',5);
  rect(-w/2+12,-h/2+12,w-24,h-24,23,null,'#eaba7d',3);
- let title={pause:'休息一下',help:'今日菜谱',levels:'选择关卡',win:level===2?'小灶大厨！':'营业成功！',lose:'打烊啦'}[mode];
+ let title={pause:'休息一下',help:'今日菜谱',levels:'选择关卡',win:level===levels.length-1?'小灶大厨！':'营业成功！',lose:'打烊啦'}[mode];
  box(-155,-h/2-22,310,72,27,'#ffcb5b','#d78a42');txt(title,0,-h/2+14,33);
  if(help){
  let menu=[...new Set(levels[level].menu)];
  menu.forEach((code,i)=>{
- let x=(i-(menu.length-1)/2)*119;
+ let x=(i-(menu.length-1)/2)*126;
  at(x,-140,1.07,0,()=>dish(code));txt(dishes[code],x,-83,21);
- txt([...code.slice(1)].map(k=>names[k]).join('+'),x,-53,17,line)
+ txt([...code.slice(1)].map(k=>names[k]).join('+'),x,-53,code.length===4?14:17,line)
  });
  stroke('M-299-26H299','#d6a064',2);
  txt(levels[level].intro,0,5,22);
  txt('点订单可让黄箭头优先引导。点工作台即可自动走过去操作。',0,50,19,line);
- txt('两种食材分次放入同一个盘或锅。空手再点一次端走。',0,85,19,line);
- txt('送到右侧绿色出餐台。订单进度条耗尽后会换单。',0,120,19,line);
+ txt('多种食材放进同一台设备，做好后空手再点一次取餐。',0,85,19,line);
+ txt(levels[level].bonus?'带 +5s 的订单，耐心条剩一半以上时送达可加 5 秒。':'送到右侧绿色出餐台。订单进度条耗尽后会换单。',0,120,19,line);
  txt('本关目标  '+levels[level].limit+' 秒内送出 '+levels[level].goal+' 份餐点',0,157,20);
  button(0,205,210,'回到厨房',()=>menu('play'),true)
  }else if(choose){
  levels.forEach((l,i)=>{
- let y=-115+i*91;
- box(-218,y-34,436,67,18,i===level?'#ffe395':'#ffe9bb','#d99752',3);
- txt('0'+(i+1),-180,y,24,line);txt(l.title,-83,y,24);
- txt(l.goal+' 份',34,y,18,line);
- for(let j=0;j<3;j++)star(102+j*40,y,17,stars[i]>j?gold:'#d5be99',line,2);
- add(uiW/2-218,uiH/2+y-33,436,69,()=>{if(i===level&&previous!=='win'&&previous!=='lose')menu('play');else init(i)})
+ const x=i%2?223:-223,y=-208+Math.floor(i/2)*96;
+ at(x,y,1,0,()=>{
+ box(-210,-39,420,78,18,i===level?'#ffe395':'#fff8e8',i===level?'#db8a31':'#dbad71',3);
+ circle(-172,0,26,gardens[i]?.[2]||['#7abc55','#ffac42','#4576ad'][i],ink,3);
+ txt(String(i+1).padStart(2,'0'),-172,1,22,white,ink,4);
+ txt(l.title,-79,-12,23);
+ txt(l.goal+' 份 · '+l.limit+' 秒',-79,16,16,line);
+ at(26,-1,.87,0,()=>dish(l.menu.slice().sort((a,b)=>b.length-a.length)[0]));
+ for(let j=0;j<3;j++)star(90+j*42,0,17,stars[i]>j?gold:'#ecdbc0',line,2)
  });
- button(0,166,200,'返回',()=>menu(previous||'play'))
+ add(uiW/2+x-210,uiH/2+y-39,420,81,()=>{if(i===level&&previous!=='win'&&previous!=='lose')menu('play');else init(i)})
+ });
+ star(-365,255,20);txt(stars.reduce((a,b)=>a+b,0)+' / '+levels.length*3,-298,256,23);
+ button(0,255,200,'返回',()=>menu(previous||'play'))
  }else if(end){
  if(win){for(let j=0;j<3;j++)star((j-1)*84,j===1?-82:-64,j===1?45:36,j<p.result?gold:'#ccad85',ink,4)}
  else txt('再试一次，留意黄色箭头的提示。',0,-65,23)
  txt('送餐  '+served+' / '+levels[level].goal+'     ·     金币  '+score,0,5,25);
  button(-109,73,190,'重新挑战',()=>init(level));
- button(109,73,190,win&&level<2?'下一关':'选择关卡',()=>win&&level<2?init(level+1):menu('levels'),true);
+ button(109,73,190,win&&level<levels.length-1?'下一关':'选择关卡',()=>win&&level<levels.length-1?init(level+1):menu('levels'),true);
  txt(win?'剩余时间达到 40% 可获三星':'可以点按工作台自动走位',0,145,17,line)
  }else{
  txt('第 '+(level+1)+' 关    '+levels[level].title,0,-91,24);
@@ -850,7 +994,7 @@ window.addEventListener('keydown',e=>{
  else if(mode==='play')menu('pause');else if(mode==='pause'||mode==='help')menu('play');return
  }
  if(k==='h'&&['play','help'].includes(mode)){menu(mode==='help'?'play':'help');return}
- if(mode!=='play'){if(k==='enter'){if(mode==='win'&&level<2)init(level+1);else if(mode==='lose'||mode==='win')init(level);else if(mode==='levels')menu(previous);else menu('play')}return}
+ if(mode!=='play'){if(k==='enter'){if(mode==='win'&&level<levels.length-1)init(level+1);else if(mode==='lose'||mode==='win')init(level);else if(mode==='levels')menu(previous);else menu('play')}return}
  keys[k]=true;
  if(k===' '&&!job){let s=near();if(s)act(s);else say('靠近工作台，或直接点按它')}
  if(k==='shift'&&!job&&!p.cool){p.dash=.155;p.cool=.65;tone([440,610],.04)}
@@ -859,7 +1003,12 @@ window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 window.addEventListener('resize',resize);
 window.addEventListener('blur',()=>{keys={};if(mode==='play'&&started)menu('pause')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&started)menu('pause')});
-init(0);resize();let last=performance.now();
+function startLevel(){
+ const n=Number(window.location?.hash.match(/^#level-(\d+)$/)?.[1]);
+ return n>=1&&n<=levels.length?n-1:0
+}
+window.addEventListener('hashchange',()=>init(startLevel()));
+init(startLevel());resize();let last=performance.now();
 function frame(now){let dt=Math.min(.1,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 

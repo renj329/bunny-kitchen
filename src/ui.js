@@ -14,7 +14,7 @@ function pill(text,x,y,bg=cream,fg=ink,size=18){
 }
 function guide(){
  const s=suggest();
- if(job||!s||s.cook>0)return null;
+ if(job||!s||s.cook>0&&!p.hand)return null;
  let [dx,dy,a]=s.type==='serve'?[-82,0,0]:s.y<250?[0,99,-Math.PI/2]:s.y>600?[0,98,-Math.PI/2]:[80,0,Math.PI];
  let pulse=4*Math.sin(t*5);
  return {x:s.x+dx+pulse*Math.cos(a),y:s.y+dy+pulse*Math.sin(a),a,s}
@@ -24,6 +24,8 @@ function work(){
  let target=guide();
  for(let s of stations){
  let {x,y}=s;
+ if(s.contents&&s.type==='blender')at(x,y,1,0,()=>blender(s.contents,s.cook>0));
+ if(s.contents&&s.type==='oven')at(x,y,1,0,()=>oven(s.contents,s.cook>0));
  if(s.type==='pot'&&s.contents){
  at(x,y,1,0,()=>stove(true,s.contents,t));
  for(let j=0;j<3;j++){
@@ -35,8 +37,8 @@ function work(){
  if(s.type==='plate'&&s.contents)at(x,y-14,1.07,0,()=>dish('a'+s.contents));
  if(s.contents){
  rect(x-38,y+7,76,32,14,cream,ink,2);
- [...s.contents].forEach((item,i)=>at(x+(i-(s.contents.length-1)/2)*32,y+23,.51,0,food[item]));
- if(s.cook)bar(x-40,y+32,80,1-s.cook/4.5,10)
+ [...s.contents].forEach((item,i)=>at(x+(i-(s.contents.length-1)/2)*25,y+23,.46,0,food[item]));
+ if(s.cook)bar(x-40,y+32,80,1-s.cook/machines[s.type].time,10)
  }
  if(s.type==='serve')for(let i=0;i<2;i++)arrow(x-15+i*28+Math.sin(t*4)*4,y+2,1,0);
  if(s===focus||s===hover||s===auto?.s){
@@ -50,8 +52,8 @@ function work(){
  }
  guest(1295,529,customer,t);
  for(let s of stations){
- if(['plate','pot','cut','serve','trash'].includes(s.type)){
- let tag={plate:'装盘',cut:'切菜',pot:'煮汤',serve:'出餐',trash:'回收'}[s.type];
+ if(s.type!=='supply'){
+ let tag=machines[s.type]?.put||{cut:'切菜',serve:'出餐',trash:'回收'}[s.type];
  rect(s.x-29,s.y+49,58,26,8,s.type==='serve'?'#24785e':'#8b492c',ink,2.5);
  txt(tag,s.x,s.y+63,16,'#fff6d6')
  }
@@ -63,7 +65,7 @@ function work(){
  let s=hover||focus;
  if(s){
  let x=s.x,y=s.y;
- if(s.type==='supply')pill(action(s),x-106,y);
+ if(s.type==='supply'&&y>250)pill(action(s),x-106,y);
  else if(s.type==='trash')pill(action(s),x,y+63);
  else if(s.type==='serve')pill(action(s),x,y+63);
  else pill(action(s),x,y+62)
@@ -102,13 +104,23 @@ function receipt(o,x){
  path(d,'#f6c97d',ink,4);
  at(0,-5,1,0,()=>path(d,pinned===o.id?'#ffe895':'#fff8e3',pinned===o.id?'#f89b19':ink,3));
  rect(-68,-4,136,14,1,'#e5b47a');
+ const bonus=o.bonus&&o.left>=o.life/2;
  bar(-60,6,120,o.left/o.life,13);
+ if(bonus){
+ stroke('M0 6V19',ink,2);
+ rect(-67,73,43,21,9,gold,ink,2);
+ txt('+5s',-46,84,15)
+ }
  at(-33,52,.83,-.05,()=>dish(o.code));
  txt(dishes[o.code].slice(0,2),30,41,20);txt(dishes[o.code].slice(2),30,64,20);
- c.setLineDash([4,5]);stroke('M-60 81H60','#cca479',2);c.setLineDash([]);
+ c.setLineDash([4,5]);stroke(bonus?'M-21 81H60':'M-60 81H60','#cca479',2);c.setLineDash([]);
  let list=[...o.code.slice(1)];
- list.forEach((v,i)=>at((i-(list.length-1)/2)*47,104,.72,0,food[v]));
- if(list.length>1)txt('+',0,105,16,line)
+ const gap=list.length===3?42:49;
+ list.forEach((v,i)=>{
+ let x=(i-(list.length-1)/2)*gap;
+ at(x,106,list.length===3?.57:.66,0,food[v]);
+ if(i)txt('+',x-gap/2,105,14,line)
+ })
  })
 }
 function sign(){
@@ -117,7 +129,7 @@ function sign(){
  box(-137,21,274,70,17,grad(21,70,'#ffcd76','#e48a42'),'#9f542a');
  rect(-130,28,260,55,12,null,'#ffde91',3);
  for(let x of [-116,116])circle(x,54,4,line,ink,2);
- txt('第 '+(level+1)+' 关',-68,55,22,ink);
+ txt('第 '+(level+1)+' 关',-68,55,level===9?19:22,ink);
  rect(-21,39,3,30,1,'#9f542a');
  txt(levels[level].title,47,55,26,ink);
  rect(-88,82,176,42,20,'#763e26',ink,3);
@@ -143,6 +155,9 @@ function hud(){
  icon(uiW-60,y,30,soundIcon,()=>{sound=!sound;audioOn();tone([523,784])});
  at(uiW/2,y,1,0,()=>{
  rect(-355,-29,710,59,27,'#422c21e8','#381f1bd9',3);
+ if(!started&&level>=3){
+ at(-302,0,.75,0,book);txt(levels[level].intro,20,1,22,cream);return
+ }
  key(-275,0,'W A S D',93);txt('移动',-193,1,19,cream);
  key(-93,0,'Space',85);txt('互动',-18,1,19,cream);
  key(81,0,'Shift',71);txt('冲刺',148,1,19,cream);
@@ -160,41 +175,47 @@ function panel(){
  rect(0,0,uiW,uiH,0,'#26162295');
  at(uiW/2,uiH/2,1,0,()=>{
  let win=mode==='win',end=win||mode==='lose',help=mode==='help',choose=mode==='levels';
- let h=help?514:choose?458:390,w=help?686:540;
+ let h=help?514:choose?638:390,w=help?806:choose?940:540;
  box(-w/2,-h/2,w,h,32,'#fff3d5','#e09047',5);
  rect(-w/2+12,-h/2+12,w-24,h-24,23,null,'#eaba7d',3);
- let title={pause:'休息一下',help:'今日菜谱',levels:'选择关卡',win:level===2?'小灶大厨！':'营业成功！',lose:'打烊啦'}[mode];
+ let title={pause:'休息一下',help:'今日菜谱',levels:'选择关卡',win:level===levels.length-1?'小灶大厨！':'营业成功！',lose:'打烊啦'}[mode];
  box(-155,-h/2-22,310,72,27,'#ffcb5b','#d78a42');txt(title,0,-h/2+14,33);
  if(help){
  let menu=[...new Set(levels[level].menu)];
  menu.forEach((code,i)=>{
- let x=(i-(menu.length-1)/2)*119;
+ let x=(i-(menu.length-1)/2)*126;
  at(x,-140,1.07,0,()=>dish(code));txt(dishes[code],x,-83,21);
- txt([...code.slice(1)].map(k=>names[k]).join('+'),x,-53,17,line)
+ txt([...code.slice(1)].map(k=>names[k]).join('+'),x,-53,code.length===4?14:17,line)
  });
  stroke('M-299-26H299','#d6a064',2);
  txt(levels[level].intro,0,5,22);
  txt('点订单可让黄箭头优先引导。点工作台即可自动走过去操作。',0,50,19,line);
- txt('两种食材分次放入同一个盘或锅。空手再点一次端走。',0,85,19,line);
- txt('送到右侧绿色出餐台。订单进度条耗尽后会换单。',0,120,19,line);
+ txt('多种食材放进同一台设备，做好后空手再点一次取餐。',0,85,19,line);
+ txt(levels[level].bonus?'带 +5s 的订单，耐心条剩一半以上时送达可加 5 秒。':'送到右侧绿色出餐台。订单进度条耗尽后会换单。',0,120,19,line);
  txt('本关目标  '+levels[level].limit+' 秒内送出 '+levels[level].goal+' 份餐点',0,157,20);
  button(0,205,210,'回到厨房',()=>menu('play'),true)
  }else if(choose){
  levels.forEach((l,i)=>{
- let y=-115+i*91;
- box(-218,y-34,436,67,18,i===level?'#ffe395':'#ffe9bb','#d99752',3);
- txt('0'+(i+1),-180,y,24,line);txt(l.title,-83,y,24);
- txt(l.goal+' 份',34,y,18,line);
- for(let j=0;j<3;j++)star(102+j*40,y,17,stars[i]>j?gold:'#d5be99',line,2);
- add(uiW/2-218,uiH/2+y-33,436,69,()=>{if(i===level&&previous!=='win'&&previous!=='lose')menu('play');else init(i)})
+ const x=i%2?223:-223,y=-208+Math.floor(i/2)*96;
+ at(x,y,1,0,()=>{
+ box(-210,-39,420,78,18,i===level?'#ffe395':'#fff8e8',i===level?'#db8a31':'#dbad71',3);
+ circle(-172,0,26,gardens[i]?.[2]||['#7abc55','#ffac42','#4576ad'][i],ink,3);
+ txt(String(i+1).padStart(2,'0'),-172,1,22,white,ink,4);
+ txt(l.title,-79,-12,23);
+ txt(l.goal+' 份 · '+l.limit+' 秒',-79,16,16,line);
+ at(26,-1,.87,0,()=>dish(l.menu.slice().sort((a,b)=>b.length-a.length)[0]));
+ for(let j=0;j<3;j++)star(90+j*42,0,17,stars[i]>j?gold:'#ecdbc0',line,2)
  });
- button(0,166,200,'返回',()=>menu(previous||'play'))
+ add(uiW/2+x-210,uiH/2+y-39,420,81,()=>{if(i===level&&previous!=='win'&&previous!=='lose')menu('play');else init(i)})
+ });
+ star(-365,255,20);txt(stars.reduce((a,b)=>a+b,0)+' / '+levels.length*3,-298,256,23);
+ button(0,255,200,'返回',()=>menu(previous||'play'))
  }else if(end){
  if(win){for(let j=0;j<3;j++)star((j-1)*84,j===1?-82:-64,j===1?45:36,j<p.result?gold:'#ccad85',ink,4)}
  else txt('再试一次，留意黄色箭头的提示。',0,-65,23)
  txt('送餐  '+served+' / '+levels[level].goal+'     ·     金币  '+score,0,5,25);
  button(-109,73,190,'重新挑战',()=>init(level));
- button(109,73,190,win&&level<2?'下一关':'选择关卡',()=>win&&level<2?init(level+1):menu('levels'),true);
+ button(109,73,190,win&&level<levels.length-1?'下一关':'选择关卡',()=>win&&level<levels.length-1?init(level+1):menu('levels'),true);
  txt(win?'剩余时间达到 40% 可获三星':'可以点按工作台自动走位',0,145,17,line)
  }else{
  txt('第 '+(level+1)+' 关    '+levels[level].title,0,-91,24);
@@ -243,7 +264,7 @@ window.addEventListener('keydown',e=>{
  else if(mode==='play')menu('pause');else if(mode==='pause'||mode==='help')menu('play');return
  }
  if(k==='h'&&['play','help'].includes(mode)){menu(mode==='help'?'play':'help');return}
- if(mode!=='play'){if(k==='enter'){if(mode==='win'&&level<2)init(level+1);else if(mode==='lose'||mode==='win')init(level);else if(mode==='levels')menu(previous);else menu('play')}return}
+ if(mode!=='play'){if(k==='enter'){if(mode==='win'&&level<levels.length-1)init(level+1);else if(mode==='lose'||mode==='win')init(level);else if(mode==='levels')menu(previous);else menu('play')}return}
  keys[k]=true;
  if(k===' '&&!job){let s=near();if(s)act(s);else say('靠近工作台，或直接点按它')}
  if(k==='shift'&&!job&&!p.cool){p.dash=.155;p.cool=.65;tone([440,610],.04)}
@@ -252,6 +273,11 @@ window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 window.addEventListener('resize',resize);
 window.addEventListener('blur',()=>{keys={};if(mode==='play'&&started)menu('pause')});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&mode==='play'&&started)menu('pause')});
-init(0);resize();let last=performance.now();
+function startLevel(){
+ const n=Number(window.location?.hash.match(/^#level-(\d+)$/)?.[1]);
+ return n>=1&&n<=levels.length?n-1:0
+}
+window.addEventListener('hashchange',()=>init(startLevel()));
+init(startLevel());resize();let last=performance.now();
 function frame(now){let dt=Math.min(.1,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);

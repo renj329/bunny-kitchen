@@ -1,13 +1,35 @@
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),bg=document.createElement('canvas');
 let portrait,pinned,width,height,scale,ratio,stageW,stageH,ux,uiW,uiH;
-let stations=[],orders=[],p,level,mode,seconds,score,served,started,customer,serial,fx=[],note,job,auto,hover,focus,buttons=[],keys={},sound=true,ac,stars=[0,0,0],t=0;
-const names={t:'番茄',l:'生菜',m:'蘑菇'}, dishes={at:'番茄沙拉',al:'生菜沙拉',alt:'双拼沙拉',st:'番茄浓汤',sm:'蘑菇浓汤',smt:'双鲜浓汤'};
+let stations=[],orders=[],p,level,mode,seconds,score,served,started,customer,serial,fx=[],note,job,auto,hover,focus,buttons=[],keys={},sound=true,ac,stars,t=0;
+const names={t:'番茄',l:'生菜',m:'蘑菇',f:'草莓',b:'蓝莓',n:'香蕉'};
+const dishes={
+ at:'番茄沙拉',al:'生菜沙拉',alt:'双拼沙拉',st:'番茄浓汤',sm:'蘑菇浓汤',smt:'双鲜浓汤',
+ jf:'草莓果汁',jb:'蓝莓果汁',jn:'香蕉果汁',jbf:'双莓果汁',jfn:'莓蕉果汁',jbn:'蓝蕉果汁',jbfn:'彩虹果汁',
+ ot:'番茄吐司',om:'蘑菇吐司',omt:'双鲜吐司',of:'草莓吐司',on:'香蕉吐司',ofn:'莓蕉吐司'
+};
+const machines={
+ plate:{prefix:'a',time:0,name:'餐盘',put:'装盘',get:'端盘'},
+ pot:{prefix:'s',time:4.5,name:'汤锅',put:'煮汤',get:'盛汤',busy:'熬煮中'},
+ oven:{prefix:'o',time:5,name:'烤箱',put:'烘烤',get:'取吐司',busy:'烘烤中'},
+ blender:{prefix:'j',time:3,name:'果汁机',put:'榨汁',get:'取果汁',busy:'榨汁中'}
+};
 const levels=[
- {title:'林间小馆',limit:120,goal:4,menu:['at','al','alt','alt','alt','at','al'],intro:'切好食材，放上餐盘，端给客人。'},
- {title:'暖汤工坊',limit:120,goal:5,menu:['st','sm','smt','smt','smt','st','sm'],intro:'切好食材放入锅中，煮好就可以直接出餐。'},
- {title:'星夜高峰',limit:115,goal:7,menu:['alt','sm','smt','al','st','smt','alt','at','sm'],intro:'沙拉和浓汤一起做。煮汤时可以去备菜。'}
+ {title:'林间小馆',limit:120,goal:4,menu:['at','al','alt','alt','alt','at','al'],intro:'切好食材，放上餐盘，端给客人。',stock:'tl',line:'a-a',patience:65},
+ {title:'暖汤工坊',limit:120,goal:5,menu:['st','sm','smt','smt','smt','st','sm'],intro:'切好食材放入锅中，煮好就可以直接出餐。',stock:'tm',line:'s-s',patience:60},
+ {title:'星夜高峰',limit:115,goal:7,menu:['alt','sm','smt','al','st','smt','alt','at','sm'],intro:'沙拉和浓汤一起做。煮汤时可以去备菜。',stock:'tlm',line:'aass',patience:42,night:true},
+ {title:'樱花果吧',limit:110,goal:8,menu:['jf','jb','jbf','jbf','jb','jf','jbf','jbf'],intro:'水果直接放进果汁机，等 3 秒就能取果汁。',stock:'fb',line:'j-j',patience:34},
+ {title:'麦香烘房',limit:128,goal:7,menu:['ot','om','omt','ot','omt','om','omt'],intro:'切好配料放入烤箱，面包已备好，烤 5 秒就行。',stock:'mt',line:'o-o',patience:48},
+ {title:'紫藤早市',limit:140,goal:9,menu:['of','jn','ofn','jfn','on','jf','ofn','jfn','on'],intro:'做吐司先切水果，榨汁直接放整颗水果。',stock:'fn',line:'jjoo',patience:38},
+ {title:'雪松暖屋',limit:150,goal:9,menu:['sm','ot','smt','omt','om','st','omt','smt','ot'],intro:'带 +5s 的订单，耐心条剩一半以上时送达可加时。',stock:'tm',line:'soso',patience:42,bonus:true},
+ {title:'彩虹果园',limit:140,goal:10,menu:['jbf','jbn','jbfn','jfn','jb','jbfn','jbf','jfn','jbfn','jbn'],intro:'彩虹果汁要三种水果，放进同一台果汁机。',stock:'bfn',line:'jjj',patience:31,bonus:true},
+ {title:'萤火野餐',limit:160,goal:10,menu:['alt','omt','sm','at','smt','om','alt','smt','omt','at'],intro:'分清餐盘、烤箱和汤锅，优先做加时订单。',stock:'mlt',line:'aoss',patience:39,night:true,bonus:true},
+ {title:'星光盛宴',limit:175,goal:12,menu:['jf','alt','smt','omt','of','sm','alt','jf','omt','smt','of','alt'],intro:'草莓在上方。直接榨汁，或切好后烤成吐司。',stock:'tlmf',line:'ajos',patience:36,night:true,bonus:true}
 ];
-try{let saved=JSON.parse(localStorage.getItem('bunny-stove-v1'));if(Array.isArray(saved)&&saved.length===3)stars=saved}catch{}
+stars=levels.map(()=>0);
+try{
+ const saved=JSON.parse(localStorage.getItem('bunny-stove-v1'));
+ if(Array.isArray(saved))stars=stars.map((_,i)=>[1,2,3].includes(saved[i])?saved[i]:0)
+}catch{}
 const distance=(x,y,a,b)=>Math.hypot(x-a,y-b),clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 function resize(){
  portrait=innerWidth<innerHeight;
@@ -36,20 +58,22 @@ function init(i){
  let x=272+col*112,y=219+row*88;
  stations.push({type,x,y,k,ax:clamp(x,369,1071),ay:row===0?380:row===5?608:y+49,contents:'',cook:0})
  }
- station('supply',0,1,'t');station('supply',0,2,i===1?'m':'l');
- if(i===2)station('supply',0,3,'m');
+ const {stock,line}=levels[i];
+ [...stock].forEach((k,n)=>n<3?station('supply',0,n+1,k):station('supply',2,0,k));
  station('trash',0,4);
- station('cut',3,0);station('cut',5,0);
+ if(levels[i].menu.some(code=>code[0]!=='j')){station('cut',3,0);station('cut',5,0)}
  station('serve',8,3);
- if(i!==1){station('plate',3,5);station('plate',i===2?4:5,5)}
- if(i>0){station('pot',i===1?3:5,5);station('pot',i===1?5:6,5)}
+ [...line].forEach((prefix,n)=>{
+ if(prefix==='-')return;
+ station(Object.keys(machines).find(k=>machines[k].prefix===prefix),3+n,5)
+ });
  for(let j=0;j<3;j++)newOrder();
  if(width)background()
 }
 function newOrder(){
- const menu=levels[level].menu;
- let code=menu[serial%menu.length],life=(level===0?65:level===1?60:42)+(code.length-2)*13;
- orders.push({code,life,left:life,id:serial++})
+ const {menu,patience,bonus}=levels[level];
+ let code=menu[serial%menu.length],life=patience+(code.length-2)*13;
+ orders.push({code,life,left:life,bonus:bonus&&serial%3===0,id:serial++})
 }
 function audioOn(){
  if(!sound)return;
@@ -78,35 +102,40 @@ function act(s){
  if(h&&h[0]!=='r')return say('手上有菜啦，先放下或丢弃');
  p.hand=h==='r'+s.k?null:'r'+s.k;tone([490,680],.06)
  }else if(s.type==='cut'){
- if(!h||h[0]!=='r')return say('先从左边拿一份新鲜食材');
+ if(!h||h[0]!=='r')return say('先拿一份新鲜食材');
+ if(!levels[level].menu.some(code=>code[0]!=='j'&&code.slice(1).includes(k)))return say('整颗水果直接放进果汁机');
  job={s,elapsed:0,duration:1.05};p.dy=-1;p.dx=0;p.moving=false;keys={};tone([238],.06,'triangle')
  }else if(s.type==='trash'){
  if(!h)return say('手里没有可丢弃的食物');
  p.hand=null;tone([348,156])
  }else if(s.type==='serve'){
  let idx=orders.findIndex(o=>o.code===h);
- if(idx<0)return say(h&&'as'.includes(h[0])?'没有匹配的订单，可以丢到回收桶':'做好餐点再来出餐吧');
- let order=orders.splice(idx,1)[0],reward=10+Math.ceil(order.left/order.life*10)+(h.length===3?10:0);
+ if(idx<0)return say(h&&'asjo'.includes(h[0])?'没有匹配的订单，可以丢到回收桶':'做好餐点再来出餐吧');
+ let order=orders.splice(idx,1)[0],reward=10+Math.ceil(order.left/order.life*10)+(h.length-2)*10;
+ if(order.bonus&&order.left>=order.life/2){
+ seconds+=5;fx.push({x:s.x,y:s.y-30,age:0,label:'+5 秒'})
+ }
  if(order.id===pinned)pinned=null;score+=reward;served++;customer++;p.hand=null;
  fx.push({x:s.x,y:s.y-80,age:0,label:'+'+reward});burst(s.x,s.y-40,16);tone([523,659,784,1047],.08);newOrder();
  if(served>=levels[level].goal)finish(true)
  }else{
- let soup=s.type==='pot',prefix=soup?'s':'a';
+ const machine=machines[s.type],{prefix,name,time}=machine;
  if(!h){
- if(!s.contents)return say(soup?'把切好的食材放进汤锅':'把切好的食材放到盘子上');
- if(s.cook>0)return say('汤还在煮，可以先去备菜');
- let code=prefix+s.contents;
- if(!dishes[code])return say('还要加另一种食材');
- p.hand=code;s.contents='';tone([659,880]);return
+ if(!s.contents)return say(prefix==='j'?'把整颗水果放进果汁机':'先把切好的食材放进'+name);
+ if(s.cook>0)return say(machine.busy+'，可以先去备菜');
+ p.hand=prefix+s.contents;s.contents='';tone([659,880]);return
  }
- if(h[0]!=='c')return say(h[0]==='r'?'先去上方的砧板切菜':'端到右边绿色出餐台');
- let mix=[...s.contents+k].sort().join('');
- if(!dishes[prefix+mix])return say(soup?'汤锅只放番茄和蘑菇，同种食材放一份':'沙拉只放番茄和生菜，同种食材放一份');
- s.contents=mix;p.hand=null;s.cook=soup?4.5:0;burst(s.x,s.y-15,5);tone(soup?[294,440,588]:[633,890],.06)
+ if(!['r','c'].includes(h[0]))return say('端到右边绿色出餐台');
+ if(h[0]==='r'&&prefix!=='j')return say('先去上方的砧板切菜');
+ if(h[0]==='c'&&prefix==='j')return say('果汁机要用整颗水果');
+ const mix=[...s.contents+k].sort().join('');
+ if(!dishes[prefix+mix])return say(s.contents.includes(k)?'每种食材只放一份':'配料不匹配，点菜谱查看做法');
+ s.contents=mix;p.hand=null;s.cook=time;burst(s.x,s.y-15,5);tone(time?[294,440,588]:[633,890],.06)
+
  }
 }
 function finish(win){
- mode=win?'win':'lose';keys={};auto=null;p.moving=false;
+ mode=win?'win':'lose';keys={};job=auto=null;p.moving=false;
  if(win){
  let n=1+(seconds>=levels[level].limit*.18)+(seconds>=levels[level].limit*.4);
  stars[level]=Math.max(stars[level],n);p.result=n;
@@ -114,36 +143,34 @@ function finish(win){
  burst(720,330,30);tone([523,659,784,1047,1319],.14)
  }else tone([392,330,294,196],.18)
 }
+// Pick a compatible worktop, preferring a partial recipe over an empty spot.
 function suggest(){
- let priority=[...orders].sort((a,b)=>(b.id===pinned)-(a.id===pinned));
- let h=p.hand,list=type=>stations.filter(s=>s.type===type);
- if(!h){
- let fallback=null;
- for(let o of priority){
- let ss=list(o.code[0]==='s'?'pot':'plate'),want=o.code.slice(1);
- let ready=ss.find(s=>s.contents===want);
+ const priority=[...orders].sort((a,b)=>(b.id===pinned)-(a.id===pinned));
+ const h=p.hand,list=type=>stations.filter(s=>s.type===type);
+ const kitchen=stations.filter(s=>machines[s.type]);
+ if(h&&!'rc'.includes(h[0]))return list(matching(h[0],h.slice(1))?'serve':'trash')[0];
+ let wait=null;
+ for(const order of priority){
+ const prefix=order.code[0],want=order.code.slice(1);
+ const slots=kitchen.filter(s=>machines[s.type].prefix===prefix);
+ const ready=slots.find(s=>s.contents===want);
  if(ready){
- if(!ready.cook)return ready;
- fallback??=ready;continue
+ if(!h&&!ready.cook)return ready;
+ wait??=ready;continue
  }
- let part=ss.find(s=>s.contents&&want.includes(s.contents));
- if(part||ss.some(s=>!s.contents)){
- let item=[...want].find(k=>!part?.contents.includes(k));
- return list('supply').find(a=>a.k===item)
+ if(h&&(!want.includes(h[1])||(h[0]==='c'&&prefix==='j')))continue;
+ const part=slots.find(s=>s.contents&&[...s.contents].every(k=>want.includes(k))&&(!h||!s.contents.includes(h[1])));
+ const slot=part||slots.find(s=>!s.contents);
+ if(!slot)continue;
+ if(!h){
+ const next=[...want].find(k=>!slot.contents.includes(k));
+ return list('supply').find(s=>s.k===next)
  }
+ if(h[0]==='r'&&prefix!=='j')return list('cut').sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
+ return slot
  }
- return fallback||[...list('plate'),...list('pot')].find(s=>s.contents)
- }
- if(h[0]==='r')return list('cut').sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
- if(h[0]==='c'){
- for(let o of priority.filter(o=>o.code.includes(h[1]))){
- let ss=list(o.code[0]==='s'?'pot':'plate');
- let target=ss.find(s=>s.contents&&[...s.contents+h[1]].sort().join('')===o.code.slice(1))||(!ss.some(s=>s.contents===o.code.slice(1))&&ss.find(s=>!s.contents));
- if(target)return target
- }
- return list(h[1]==='m'||level===1?'pot':'plate').find(s=>!s.contents)||list('trash')[0]
- }
- return list(matching(h[0],h.slice(1))?'serve':'trash')[0]
+ if(!h)return wait||kitchen.find(s=>s.contents);
+ return h[0]==='r'?list('supply').find(s=>s.k===h[1]):list('trash')[0]
 }
 function near(){
  let min=84,r=null;
@@ -151,12 +178,12 @@ function near(){
  return r
 }
 function action(s){
+ const m=machines[s.type];
+ if(m)return !p.hand&&s.contents?(s.cook?m.busy:m.get):m.put;
  switch(s.type){
  case 'supply':return (p.hand==='r'+s.k?'放回':'拿')+names[s.k];
  case 'trash':return '丢弃';
  case 'cut':return '切菜';
- case 'plate':return !p.hand&&s.contents?'端盘':'装盘';
- case 'pot':return !p.hand&&s.contents?(s.cook?'熬煮中':'盛汤'):'煮汤';
  case 'serve':return '出餐'
  }
 }
