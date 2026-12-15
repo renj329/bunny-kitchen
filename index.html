@@ -554,6 +554,7 @@ function background(){
  c=ctx;c.lineCap=c.lineJoin='round'
 }
 function init(i){
+ applyRelease();session=null;
  level=i;seconds=levels[i].limit;score=served=serial=0;customer=i;
  p={x:720,y:528,dx:0,dy:1,moving:false,hand:null,dash:0,cool:0};
  pinned=null;orders=[];stations=[];fx=[];started=false;mode='play';job=auto=hover=focus=note=null;keys={};
@@ -600,7 +601,7 @@ function matching(prefix,items){
 }
 function act(s){
  auto=null;if(job)return;
- let h=p.hand,k=h?.slice(1);started=true;note=null;
+ let h=p.hand,k=h?.slice(1);startSession();note=null;
  if(s.type==='supply'){
  if(h&&h[0]!=='r')return say('手上有菜啦，先放下或丢弃');
  p.hand=h==='r'+s.k?null:'r'+s.k;tone([490,680],.06)
@@ -645,6 +646,7 @@ function finish(win){
  try{localStorage.setItem('bunny-stove-v1',JSON.stringify(stars))}catch{}
  burst(720,330,30);tone([523,659,784,1047,1319],.14)
  }else tone([392,330,294,196],.18)
+ endSession(win)
 }
 // Pick a compatible worktop, preferring a partial recipe over an empty spot.
 function suggest(){
@@ -716,7 +718,7 @@ function update(dt){
  if(auto){dx=auto.x-p.x;dy=auto.y-p.y}
  let len=Math.hypot(dx,dy);p.moving=len>.01;p.cool=Math.max(0,p.cool-dt);p.dash=Math.max(0,p.dash-dt);
  if(p.moving){
- started=true;p.dx=dx/len;p.dy=dy/len;
+ startSession();p.dx=dx/len;p.dy=dy/len;
  let step=dt*(p.dash?884:326);
  if(auto)step=Math.min(step,len);
  p.x=clamp(p.x+step*p.dx,365,1075);p.y=clamp(p.y+step*p.dy,345,620);
@@ -726,6 +728,69 @@ function update(dt){
  let s=auto.s;auto=null;p.moving=false;if(s)act(s)
  }
  focus=near()
+}
+
+// Only the public game contacts the live service. Offline copies and dashboard previews stay local.
+const hosted=window.location?.origin==='https://renj329.github.io'&&window.location.pathname.startsWith('/bunny-kitchen/');
+const endpoint='https://bunny-kitchen-hq-329.renjthu329.chatgpt.site/api/game';
+let telemetry=hosted,release=0,nextRelease=null,session=null;
+if(hosted){
+ try{telemetry=localStorage.getItem('bunny-stats')!=='off'}catch{telemetry=false}
+}
+function switchStats(){
+ telemetry=!telemetry;
+ try{
+ localStorage.setItem('bunny-stats',telemetry?'on':'off');
+ if(!telemetry){session=null;localStorage.removeItem('bunny-player')}
+ }catch{telemetry=false}
+}
+function startSession(){
+ if(started)return;
+ started=true;
+ if(!telemetry)return;
+ try{
+ const uuid=()=>crypto.randomUUID().replaceAll('-','');
+ const player=localStorage.getItem('bunny-player')||uuid();
+ localStorage.setItem('bunny-player',player);
+ const meta={player,id:uuid(),stage:level+1,version:release};
+ session={meta,ready:send({...meta,type:'start'})}
+ }catch{session=null}
+}
+async function send(body){
+ try{
+ const r=await fetch(endpoint,{method:'POST',credentials:'omit',body:JSON.stringify(body),referrerPolicy:'no-referrer',keepalive:true});
+ return r.ok
+ }catch{return false}
+}
+function endSession(win){
+ const round=session;session=null;
+ if(!telemetry||!round)return;
+ const body={...round.meta,type:'finish',score,served,stars:win?p.result:0};
+ round.ready.then(ok=>{if(ok&&telemetry)send(body)})
+}
+function applyRelease(){
+ if(!nextRelease)return;
+ nextRelease.levels.forEach(({title,limit,goal,menu,intro,patience,bonus},i)=>Object.assign(levels[i],{title,limit,goal,menu,intro,patience,bonus}));
+ release=nextRelease.version;nextRelease=null
+}
+async function refreshRelease(){
+ if(!hosted)return;
+ try{
+ const res=await fetch(endpoint,{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});
+ if(!res.ok)return;
+ const incoming=await res.json();
+ if(!Number.isInteger(incoming.version)||incoming.version<=release||!Array.isArray(incoming.levels)||incoming.levels.length!==levels.length)return;
+ const valid=incoming.levels.every((s,i)=>{
+ const base=levels[i];
+ return typeof s.title==='string'&&s.title.length<=4&&typeof s.intro==='string'&&s.intro.length<=26&&
+ Number.isInteger(s.limit)&&s.limit>=30&&s.limit<=600&&Number.isInteger(s.goal)&&s.goal>=1&&s.goal<=30&&
+ Number.isInteger(s.patience)&&s.patience>=10&&s.patience<=300&&Array.isArray(s.menu)&&s.menu.length>0&&s.menu.length<=30&&new Set(s.menu).size<=6&&
+ s.menu.every(k=>Object.hasOwn(dishes,k)&&base.line.includes(k[0])&&[...k.slice(1)].every(c=>base.stock.includes(c)))
+ });
+ if(!valid)return;
+ nextRelease=incoming;
+ if(!started&&!auto&&mode==='play'&&!Object.values(keys).some(Boolean))init(level)
+ }catch{/* Keep the bundled levels available on unreliable connections. */}
 }
 
 function box(x,y,w,h,r,f=cream,edge='#dc9b58',lw=4){
@@ -882,6 +947,11 @@ function hud(){
  y=uiH-54;
  box(28,y-29,135,58,27,'#ffda72');
  at(64,y,.83,0,book);txt('菜谱',120,y+1,22);add(25,y-31,140,69,()=>menu('help'));
+ if(hosted&&!started&&mode==='play'){
+ const w=164;box(uiW-270,y-23,w,46,20,cream,'#d99c54',3);
+ txt('匿名统计 '+(telemetry?'已开':'已关'),uiW-188,y,18);
+ add(uiW-270,y-23,w,50,switchStats)
+ }
  icon(uiW-60,y,30,soundIcon,()=>{sound=!sound;audioOn();tone([523,784])});
  at(uiW/2,y,1,0,()=>{
  rect(-355,-29,710,59,27,'#422c21e8','#381f1bd9',3);
@@ -905,7 +975,7 @@ function panel(){
  rect(0,0,uiW,uiH,0,'#26162295');
  at(uiW/2,uiH/2,1,0,()=>{
  let win=mode==='win',end=win||mode==='lose',help=mode==='help',choose=mode==='levels';
- let h=help?514:choose?638:390,w=help?806:choose?940:540;
+ let h=help?514:choose?638:hosted&&mode==='pause'?490:390,w=help?806:choose?940:540;
  box(-w/2,-h/2,w,h,32,'#fff3d5','#e09047',5);
  rect(-w/2+12,-h/2+12,w-24,h-24,23,null,'#eaba7d',3);
  let title={pause:'休息一下',help:'今日菜谱',levels:'选择关卡',win:level===levels.length-1?'小灶大厨！':'营业成功！',lose:'打烊啦'}[mode];
@@ -951,7 +1021,11 @@ function panel(){
  txt('第 '+(level+1)+' 关    '+levels[level].title,0,-91,24);
  button(0,-23,335,'继续游戏',()=>menu('play'),true);
  button(-88,49,158,'查看菜谱',()=>menu('help'));button(88,49,158,'选择关卡',()=>menu('levels'));
- button(0,121,335,'重新开始',()=>init(level))
+ button(0,121,335,'重新开始',()=>init(level));
+ if(hosted){
+ txt('仅记录匿名编号、关卡和对局成绩',0,172,16,line);
+ button(0,207,335,telemetry?'关闭匿名统计':'开启匿名统计',switchStats)
+ }
  }
  })
 }
@@ -1008,7 +1082,7 @@ function startLevel(){
  return n>=1&&n<=levels.length?n-1:0
 }
 window.addEventListener('hashchange',()=>init(startLevel()));
-init(startLevel());resize();let last=performance.now();
+init(startLevel());resize();refreshRelease();let last=performance.now();
 function frame(now){let dt=Math.min(.1,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
 

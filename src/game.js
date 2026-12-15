@@ -51,6 +51,7 @@ function background(){
  c=ctx;c.lineCap=c.lineJoin='round'
 }
 function init(i){
+ applyRelease();session=null;
  level=i;seconds=levels[i].limit;score=served=serial=0;customer=i;
  p={x:720,y:528,dx:0,dy:1,moving:false,hand:null,dash:0,cool:0};
  pinned=null;orders=[];stations=[];fx=[];started=false;mode='play';job=auto=hover=focus=note=null;keys={};
@@ -97,7 +98,7 @@ function matching(prefix,items){
 }
 function act(s){
  auto=null;if(job)return;
- let h=p.hand,k=h?.slice(1);started=true;note=null;
+ let h=p.hand,k=h?.slice(1);startSession();note=null;
  if(s.type==='supply'){
  if(h&&h[0]!=='r')return say('手上有菜啦，先放下或丢弃');
  p.hand=h==='r'+s.k?null:'r'+s.k;tone([490,680],.06)
@@ -142,6 +143,7 @@ function finish(win){
  try{localStorage.setItem('bunny-stove-v1',JSON.stringify(stars))}catch{}
  burst(720,330,30);tone([523,659,784,1047,1319],.14)
  }else tone([392,330,294,196],.18)
+ endSession(win)
 }
 // Pick a compatible worktop, preferring a partial recipe over an empty spot.
 function suggest(){
@@ -213,7 +215,7 @@ function update(dt){
  if(auto){dx=auto.x-p.x;dy=auto.y-p.y}
  let len=Math.hypot(dx,dy);p.moving=len>.01;p.cool=Math.max(0,p.cool-dt);p.dash=Math.max(0,p.dash-dt);
  if(p.moving){
- started=true;p.dx=dx/len;p.dy=dy/len;
+ startSession();p.dx=dx/len;p.dy=dy/len;
  let step=dt*(p.dash?884:326);
  if(auto)step=Math.min(step,len);
  p.x=clamp(p.x+step*p.dx,365,1075);p.y=clamp(p.y+step*p.dy,345,620);

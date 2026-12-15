@@ -152,6 +152,11 @@ function hud(){
  y=uiH-54;
  box(28,y-29,135,58,27,'#ffda72');
  at(64,y,.83,0,book);txt('菜谱',120,y+1,22);add(25,y-31,140,69,()=>menu('help'));
+ if(hosted&&!started&&mode==='play'){
+ const w=164;box(uiW-270,y-23,w,46,20,cream,'#d99c54',3);
+ txt('匿名统计 '+(telemetry?'已开':'已关'),uiW-188,y,18);
+ add(uiW-270,y-23,w,50,switchStats)
+ }
  icon(uiW-60,y,30,soundIcon,()=>{sound=!sound;audioOn();tone([523,784])});
  at(uiW/2,y,1,0,()=>{
  rect(-355,-29,710,59,27,'#422c21e8','#381f1bd9',3);
@@ -175,7 +180,7 @@ function panel(){
  rect(0,0,uiW,uiH,0,'#26162295');
  at(uiW/2,uiH/2,1,0,()=>{
  let win=mode==='win',end=win||mode==='lose',help=mode==='help',choose=mode==='levels';
- let h=help?514:choose?638:390,w=help?806:choose?940:540;
+ let h=help?514:choose?638:hosted&&mode==='pause'?490:390,w=help?806:choose?940:540;
  box(-w/2,-h/2,w,h,32,'#fff3d5','#e09047',5);
  rect(-w/2+12,-h/2+12,w-24,h-24,23,null,'#eaba7d',3);
  let title={pause:'休息一下',help:'今日菜谱',levels:'选择关卡',win:level===levels.length-1?'小灶大厨！':'营业成功！',lose:'打烊啦'}[mode];
@@ -221,7 +226,11 @@ function panel(){
  txt('第 '+(level+1)+' 关    '+levels[level].title,0,-91,24);
  button(0,-23,335,'继续游戏',()=>menu('play'),true);
  button(-88,49,158,'查看菜谱',()=>menu('help'));button(88,49,158,'选择关卡',()=>menu('levels'));
- button(0,121,335,'重新开始',()=>init(level))
+ button(0,121,335,'重新开始',()=>init(level));
+ if(hosted){
+ txt('仅记录匿名编号、关卡和对局成绩',0,172,16,line);
+ button(0,207,335,telemetry?'关闭匿名统计':'开启匿名统计',switchStats)
+ }
  }
  })
 }
@@ -278,6 +287,6 @@ function startLevel(){
  return n>=1&&n<=levels.length?n-1:0
 }
 window.addEventListener('hashchange',()=>init(startLevel()));
-init(startLevel());resize();let last=performance.now();
+init(startLevel());resize();refreshRelease();let last=performance.now();
 function frame(now){let dt=Math.min(.1,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);
