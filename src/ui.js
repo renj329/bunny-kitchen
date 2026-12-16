@@ -228,7 +228,7 @@ function panel(){
  button(-88,49,158,'查看菜谱',()=>menu('help'));button(88,49,158,'选择关卡',()=>menu('levels'));
  button(0,121,335,'重新开始',()=>init(level));
  if(hosted){
- txt('仅记录匿名编号、关卡和对局成绩',0,172,16,line);
+ txt(statsNotice||'仅记录匿名编号、关卡和对局成绩',0,172,16,line);
  button(0,207,335,telemetry?'关闭匿名统计':'开启匿名统计',switchStats)
  }
  }

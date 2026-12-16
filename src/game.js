@@ -51,7 +51,7 @@ function background(){
  c=ctx;c.lineCap=c.lineJoin='round'
 }
 function init(i){
- applyRelease();session=null;
+ applyRelease();session=null;statsNotice='';
  level=i;seconds=levels[i].limit;score=served=serial=0;customer=i;
  p={x:720,y:528,dx:0,dy:1,moving:false,hand:null,dash:0,cool:0};
  pinned=null;orders=[];stations=[];fx=[];started=false;mode='play';job=auto=hover=focus=note=null;keys={};

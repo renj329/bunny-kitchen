@@ -554,7 +554,7 @@ function background(){
  c=ctx;c.lineCap=c.lineJoin='round'
 }
 function init(i){
- applyRelease();session=null;
+ applyRelease();session=null;statsNotice='';
  level=i;seconds=levels[i].limit;score=served=serial=0;customer=i;
  p={x:720,y:528,dx:0,dy:1,moving:false,hand:null,dash:0,cool:0};
  pinned=null;orders=[];stations=[];fx=[];started=false;mode='play';job=auto=hover=focus=note=null;keys={};
@@ -733,40 +733,66 @@ function update(dt){
 // Only the public game contacts the live service. Offline copies and dashboard previews stay local.
 const hosted=window.location?.origin==='https://renj329.github.io'&&window.location.pathname.startsWith('/bunny-kitchen/');
 const endpoint='https://bunny-kitchen-hq-329.renjthu329.chatgpt.site/api/game';
+let statsGeneration=0,statsNotice="";
 let telemetry=hosted,release=0,nextRelease=null,session=null;
 if(hosted){
  try{telemetry=localStorage.getItem('bunny-stats')!=='off'}catch{telemetry=false}
 }
 function switchStats(){
+ statsGeneration++;statsNotice='';
  telemetry=!telemetry;
  try{
  localStorage.setItem('bunny-stats',telemetry?'on':'off');
  if(!telemetry){session=null;localStorage.removeItem('bunny-player')}
  }catch{telemetry=false}
 }
+// 128 random bits also work in WebViews that do not implement crypto.randomUUID.
+function statsId(){
+ const bytes=crypto.getRandomValues(new Uint8Array(16));
+ return Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('')
+}
 function startSession(){
  if(started)return;
  started=true;
  if(!telemetry)return;
  try{
- const uuid=()=>crypto.randomUUID().replaceAll('-','');
- const player=localStorage.getItem('bunny-player')||uuid();
- localStorage.setItem('bunny-player',player);
- const meta={player,id:uuid(),stage:level+1,version:release};
- session={meta,ready:send({...meta,type:'start'})}
- }catch{session=null}
+ let player=localStorage.getItem('bunny-player');
+ if(!/^[0-9a-f]{32}$/.test(player||'')){
+ player=statsId();localStorage.setItem('bunny-player',player)
+ }
+ statsNotice='';
+ const meta={player,id:statsId(),stage:level+1,version:release};
+ session={meta,generation:statsGeneration,ready:send({...meta,type:'start'},statsGeneration)}
+ }catch{session=null;statsNotice='本局未同步，浏览器不支持匿名存储'}
 }
-async function send(body){
+async function send(body,generation){
+ const enabled=()=>telemetry&&generation===statsGeneration&&localStorage.getItem('bunny-stats')!=='off'&&localStorage.getItem('bunny-player')===body.player;
+ let acknowledgementLost=false;
+ for(const delay of [0,1200,3500,9000,20000]){
+ if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
+ let timer;
  try{
- const r=await fetch(endpoint,{method:'POST',credentials:'omit',body:JSON.stringify(body),referrerPolicy:'no-referrer',keepalive:true});
- return r.ok
- }catch{return false}
+ if(!enabled())return false;
+ const controller=typeof AbortController==='function'?new AbortController():null;
+ if(controller)timer=setTimeout(()=>controller.abort(),9000);
+ const r=await fetch(endpoint,{method:'POST',credentials:'omit',body:JSON.stringify(body),referrerPolicy:'no-referrer',keepalive:true,signal:controller?.signal});
+ if(r.ok){if(session?.meta.id===body.id)statsNotice='';return true}
+ // The server rejects a duplicate start with 429. A lost acknowledgement
+ // must not prevent the matching finish from being submitted.
+ if(body.type==='start'&&r.status===429&&acknowledgementLost)return true;
+ if(r.status<500&&![408,409,429].includes(r.status))break
+ }catch{acknowledgementLost=true}
+ finally{if(timer)clearTimeout(timer)}
+ if(session?.meta.id===body.id)statsNotice='统计暂未同步，正在重试'
+ }
+ if(session?.meta.id===body.id)statsNotice='本局同步失败，请检查网络';
+ return false
 }
 function endSession(win){
- const round=session;session=null;
+ const round=session;
  if(!telemetry||!round)return;
  const body={...round.meta,type:'finish',score,served,stars:win?p.result:0};
- round.ready.then(ok=>{if(ok&&telemetry)send(body)})
+ round.ready.then(ok=>{if(ok&&telemetry&&round.generation===statsGeneration)send(body,round.generation)})
 }
 function applyRelease(){
  if(!nextRelease)return;
@@ -1023,7 +1049,7 @@ function panel(){
  button(-88,49,158,'查看菜谱',()=>menu('help'));button(88,49,158,'选择关卡',()=>menu('levels'));
  button(0,121,335,'重新开始',()=>init(level));
  if(hosted){
- txt('仅记录匿名编号、关卡和对局成绩',0,172,16,line);
+ txt(statsNotice||'仅记录匿名编号、关卡和对局成绩',0,172,16,line);
  button(0,207,335,telemetry?'关闭匿名统计':'开启匿名统计',switchStats)
  }
  }
