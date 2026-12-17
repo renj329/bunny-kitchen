@@ -88,6 +88,8 @@ async function refreshRelease(){
  });
  if(!valid)return;
  nextRelease=incoming;
- if(!started&&!auto&&mode==='play'&&!Object.values(keys).some(Boolean))init(level)
+ if(!started&&!crew.some(c=>c.auto)&&mode==='play'&&!Object.values(keys).some(Boolean)){
+ const active=crew.indexOf(p);init(level);p=crew[active]
+ }
  }catch{/* Keep the bundled levels available on unreliable connections. */}
 }

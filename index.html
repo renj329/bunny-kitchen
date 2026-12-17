@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>兔兔小灶 · 林间厨房</title>
 <style>*{margin:0}html,body,canvas{width:100%;height:100%;display:block;overflow:hidden;background:#407946;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}</style>
-</head><body><canvas aria-label="兔兔小灶单人厨房游戏。点按工作台或用方向键移动、空格互动，H 查看菜谱，Esc 暂停。"></canvas>
+</head><body><canvas aria-label="兔兔小灶单人厨房游戏。点工作台操作，点地面移动，第 11 至 20 关点小厨或头像切换。"></canvas>
 <script>'use strict';(()=>{
 // Illustration primitives. Coordinates are in stage pixels.
 let c, seed=88;
@@ -279,7 +279,7 @@ function scene(W,H,lv){
  else {if(j===1)bread();else if(j===4)cloth()}
  })
  }
- if(lv===9){garland(403,762);garland(1037,762)}
+ if(lv===9||lv===19){garland(403,762);garland(1037,762)}
  let sv=stations.find(a=>a.type==='serve');
  at(sv.x,sv.y,1,0,()=>{
  rect(-50,-131,100,171,9,'#299484',ink,3);rect(-45,-127,90,162,6,'#53ca97','#baffb9',3);
@@ -318,31 +318,35 @@ function guest(x,y,num,t){
  })
 }
 function chef(p,time){
+ const bear=p.partner,fur=bear?'#efad64':white,trim=bear?'#25b893':'#ff4c35';
  let walk=p.moving, dx=p.dx, dy=p.dy,back=dy<-.55, step=walk?Math.sin(time*17):0;
  shadow(p.x,p.y,43,14);
  at(p.x,p.y-3-Math.abs(step)*5,1,0,()=>{
  for(let i of [-1,1])oval(i*17,-4+i*step*6,13,8,'#954326',ink,3);
  oval(0,-27,31,26,'#fff3da',ink,4);
- path('M-22-40L21-40L26-10Q0 4-26-10Z',grad(-40,40,'#4bbed7','#2675a1'),ink,3);
- rect(-12,-23,24,12,5,'#85d8e8',ink,2);
- rect(-29,-48,58,18,8,'#ff4c35',ink,3);
+ path('M-22-40L21-40L26-10Q0 4-26-10Z',bear?grad(-40,40,'#ff9065','#d34e32'):grad(-40,40,'#4bbed7','#2675a1'),ink,3);
+ rect(-12,-23,24,12,5,bear?'#ffcc77':'#85d8e8',ink,2);
+ rect(-29,-48,58,18,8,trim,ink,3);
  at(0,-66+Math.sin(time*3)*1.45,1,.04*step,()=>{
- for(let i of [-1,1])at(i*29,-18,1,i*(.37+.06*Math.sin(time*4)),()=>{
+ if(bear)for(let i of [-1,1]){
+ circle(i*36,-24,17,fur,ink,4);circle(i*36,-24,10,'#b46035')
+ }
+ else for(let i of [-1,1])at(i*29,-18,1,i*(.37+.06*Math.sin(time*4)),()=>{
  oval(0,-17,13,30,white,ink,4);oval(0,-15,7,23,'#ffad9d')
  });
- path('M-44 4Q-45-34 0-35Q45-34 44 4C55 41-55 41-44 4Z',grad(-17,51,'#ffffff','#fff9ed','#f9dbbd'),ink,4);
- if(!back)face(dx*9,5+dy*2,time%4.9<.13);
- else {stroke('M-41 5Q0 12 41 5','#ea5239',6);path('M0 6L-13 0L-12 16L0 8L12 16L13 0Z','#ff573d',ink,2)}
+ path('M-44 4Q-45-34 0-35Q45-34 44 4C55 41-55 41-44 4Z',bear?grad(-17,51,'#ffc778','#f0a957','#cf763d'):grad(-17,51,'#ffffff','#fff9ed','#f9dbbd'),ink,4);
+ if(!back)face(dx*9,5+dy*2,time%4.9<.13,bear);
+ else {stroke('M-41 5Q0 12 41 5',trim,6);path('M0 6L-13 0L-12 16L0 8L12 16L13 0Z',trim,ink,2)}
  at(1,-38,.92,-.08,()=>{
  rect(-25,-11,50,28,7,'#f9ebd1',ink,4);
  path('M-25 0C-47-4-35-32-17-25C-12-45 17-39 18-25C37-33 46-5 25 0Z',grad(-30,30,white,'#fffef9','#ffeecd'),ink,4);
  stroke('M-14-1L-16-10M10-1L12-10','#dfc7ad',3);
- path('M-24 7Q0 3 24 7L24 14Q0 10-24 14Z','#fa563a',ink,2)
+ path('M-24 7Q0 3 24 7L24 14Q0 10-24 14Z',trim,ink,2)
  })
  })
  if(back){circle(0,-16,10,white,ink,2.5)}
- for(let i of [-1,1])oval(i*(p.hand&&!job?24:31),-25+i*step*6,10,12,white,ink,3,i*.3)
- if(p.hand&&!job)at(0,-28,.89,0,()=>{
+ for(let i of [-1,1])oval(i*(p.hand&&!p.job?24:31),-25+i*step*6,10,12,fur,ink,3,i*.3)
+ if(p.hand&&!p.job)at(0,-28,.89,0,()=>{
  let h=p.hand;
  if(h[0]==='r')food[h[1]]();else if(h[0]==='c')pieces(h[1]);else dish(h,.89)
  })
@@ -489,7 +493,17 @@ const gardens=[
  ['#396278','#548fa1','#9dcedb','#d1ecf3','#f5fcff'],
  ['#1b6555','#199564','#57bd6d','#9adf57','#e3f977'],
  ['#123638','#185748','#1a7165','#319976','#98c84a'],
- ['#281f57','#3e3478','#6149a0','#9365c7','#da8bf2']
+ ['#281f57','#3e3478','#6149a0','#9365c7','#da8bf2'],
+ ['#185c54','#21886c','#4ebd73','#a9dd72','#fcf38c'],
+ ['#8b3a5c','#ca5975','#ee848d','#ffada7','#ffdbb6'],
+ ['#784125','#a05b30','#d38c44','#f3bf56','#fff390'],
+ ['#724188','#9956a5','#dc82bb','#ffa8b9','#ffd7ca'],
+ ['#105a63','#298e8b','#41b6a0','#83db9b','#bff58d'],
+ ['#232453','#3b4687','#6072be','#988bdd','#ffb0db'],
+ ['#80352a','#b84a28','#ef7d27','#ffb341','#ffe77a'],
+ ['#253881','#475baa','#677cd2','#a4cbee','#d9faff'],
+ ['#123346','#1e5661','#277a7e','#63a87a','#d6e773'],
+ ['#372052','#57377c','#9051a4','#e083bf','#ffd287']
 ];
 function garland(x,y){
  at(x,y,1,0,()=>{
@@ -503,7 +517,7 @@ function garland(x,y){
 
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),bg=document.createElement('canvas');
 let portrait,pinned,width,height,scale,ratio,stageW,stageH,ux,uiW,uiH;
-let stations=[],orders=[],p,level,mode,seconds,score,served,started,customer,serial,fx=[],note,job,auto,hover,focus,buttons=[],keys={},sound=true,ac,stars,t=0;
+let stations=[],orders=[],p,level,mode,seconds,score,served,started,customer,serial,fx=[],note,crew=[],hover,focus,buttons=[],keys={},sound=true,ac,stars,t=0;
 const names={t:'番茄',l:'生菜',m:'蘑菇',f:'草莓',b:'蓝莓',n:'香蕉'};
 const dishes={
  at:'番茄沙拉',al:'生菜沙拉',alt:'双拼沙拉',st:'番茄浓汤',sm:'蘑菇浓汤',smt:'双鲜浓汤',
@@ -526,7 +540,17 @@ const levels=[
  {title:'雪松暖屋',limit:150,goal:9,menu:['sm','ot','smt','omt','om','st','omt','smt','ot'],intro:'带 +5s 的订单，耐心条剩一半以上时送达可加时。',stock:'tm',line:'soso',patience:42,bonus:true},
  {title:'彩虹果园',limit:140,goal:10,menu:['jbf','jbn','jbfn','jfn','jb','jbfn','jbf','jfn','jbfn','jbn'],intro:'彩虹果汁要三种水果，放进同一台果汁机。',stock:'bfn',line:'jjj',patience:31,bonus:true},
  {title:'萤火野餐',limit:160,goal:10,menu:['alt','omt','sm','at','smt','om','alt','smt','omt','at'],intro:'分清餐盘、烤箱和汤锅，优先做加时订单。',stock:'mlt',line:'aoss',patience:39,night:true,bonus:true},
- {title:'星光盛宴',limit:175,goal:12,menu:['jf','alt','smt','omt','of','sm','alt','jf','omt','smt','of','alt'],intro:'草莓在上方。直接榨汁，或切好后烤成吐司。',stock:'tlmf',line:'ajos',patience:36,night:true,bonus:true}
+ {title:'星光盛宴',limit:175,goal:12,menu:['jf','alt','smt','omt','of','sm','alt','jf','omt','smt','of','alt'],intro:'草莓在上方。直接榨汁，或切好后烤成吐司。',stock:'tlmf',line:'ajos',patience:36,night:true,bonus:true},
+ {title:'搭档初遇',limit:135,goal:8,menu:['at','al','alt','alt','al','at','alt','alt'],intro:'点兔兔或小熊换人，试试一人切一种菜。',stock:'tl',line:'a-a',patience:53},
+ {title:'缤纷花园',limit:125,goal:10,menu:['jf','jn','jfn','jbf','jbn','jbfn','jbf','jfn','jbfn','jbn'],intro:'两人各拿一种水果，放进同一台果汁机。',stock:'fnb',line:'jjj',patience:40},
+ {title:'栗林汤屋',limit:155,goal:10,menu:['sm','st','smt','omt','om','ot','smt','omt','smt','ot'],intro:'一人照看汤锅，另一人备料烤吐司。',stock:'mt',line:'ssoo',patience:45},
+ {title:'花田早茶',limit:150,goal:11,menu:['of','jfn','ofn','jn','on','jf','ofn','jfn','on','ofn','jfn'],intro:'果汁用整颗水果，吐司的水果先切好。',stock:'nf',line:'ojjo',patience:40,bonus:true},
+ {title:'溪畔午市',limit:165,goal:12,menu:['al','st','alt','om','smt','omt','alt','smt','om','omt','alt','st'],intro:'两块砧板可以同时切菜，别忘了取汤。',stock:'ltm',line:'asoa',patience:40,bonus:true},
+ {title:'莓果夜航',limit:160,goal:12,menu:['jbf','ofn','jbn','on','jbfn','of','jbf','ofn','jbfn','jbn','ofn','jbfn'],intro:'小熊负责烤面包，兔兔收集三色水果。',stock:'bnf',line:'jojo',patience:35,bonus:true,night:true},
+ {title:'枫叶小站',limit:175,goal:13,menu:['jn','smt','omt','on','sm','ot','omt','smt','on','jn','smt','omt','ot'],intro:'香蕉可以榨汁，也能切片做香蕉吐司。',stock:'tnm',line:'sjos',patience:36,bonus:true},
+ {title:'蓝莓湖畔',limit:175,goal:14,menu:['jbf','alt','of','jb','at','ot','alt','jbf','ot','of','jbf','alt','jb','ot'],intro:'草莓在上方，两位小厨可共用餐盘。',stock:'bltf',line:'oajj',patience:34,bonus:true},
+ {title:'流萤灯会',limit:185,goal:14,menu:['smt','jfn','ofn','sm','omt','jf','smt','ofn','omt','jfn','sm','smt','jfn','ofn'],intro:'香蕉在上方，等待烘烤时切换去送汤。',stock:'fmtn',line:'joso',patience:33,bonus:true,night:true},
+ {title:'双星盛宴',limit:200,goal:16,menu:['alt','jn','smt','on','omt','sm','smt','alt','omt','jn','smt','on','alt','sm','omt','smt'],intro:'香蕉在上方，轮流备菜出餐，优先抢加时。',stock:'mltn',line:'asjo',patience:32,bonus:true,night:true}
 ];
 stars=levels.map(()=>0);
 try{
@@ -556,8 +580,10 @@ function background(){
 function init(i){
  applyRelease();session=null;statsNotice='';
  level=i;seconds=levels[i].limit;score=served=serial=0;customer=i;
- p={x:720,y:528,dx:0,dy:1,moving:false,hand:null,dash:0,cool:0};
- pinned=null;orders=[];stations=[];fx=[];started=false;mode='play';job=auto=hover=focus=note=null;keys={};
+ const makeChef=(x,partner=false)=>({x,y:528,partner,dx:0,dy:1,moving:false,hand:null,dash:0,cool:0,job:null,auto:null});
+ crew=i<10?[makeChef(720)]:[makeChef(556),makeChef(884,true)];
+ p=crew[0];
+ pinned=null;orders=[];stations=[];fx=[];started=false;mode='play';hover=focus=note=null;keys={};
  function station(type,col,row,k){
  let x=272+col*112,y=219+row*88;
  stations.push({type,x,y,k,ax:clamp(x,369,1071),ay:row===0?380:row===5?608:y+49,contents:'',cook:0})
@@ -599,19 +625,20 @@ function matching(prefix,items){
  let want=prefix+[...items].sort().join('');
  return orders.some(o=>o.code===want)
 }
-function act(s){
- auto=null;if(job)return;
- let h=p.hand,k=h?.slice(1);startSession();note=null;
+function act(s,actor=p){
+ actor.auto=null;if(actor.job)return;
+ let h=actor.hand,k=h?.slice(1);startSession();note=null;
  if(s.type==='supply'){
  if(h&&h[0]!=='r')return say('手上有菜啦，先放下或丢弃');
- p.hand=h==='r'+s.k?null:'r'+s.k;tone([490,680],.06)
+ actor.hand=h==='r'+s.k?null:'r'+s.k;tone([490,680],.06)
  }else if(s.type==='cut'){
+ if(crew.some(c=>c.job?.s===s))return say('这块砧板正忙，点另一块砧板');
  if(!h||h[0]!=='r')return say('先拿一份新鲜食材');
  if(!levels[level].menu.some(code=>code[0]!=='j'&&code.slice(1).includes(k)))return say('整颗水果直接放进果汁机');
- job={s,elapsed:0,duration:1.05};p.dy=-1;p.dx=0;p.moving=false;keys={};tone([238],.06,'triangle')
+ actor.job={s,elapsed:0,duration:1.05};actor.dy=-1;actor.dx=0;actor.moving=false;if(actor===p)keys={};tone([238],.06,'triangle')
  }else if(s.type==='trash'){
  if(!h)return say('手里没有可丢弃的食物');
- p.hand=null;tone([348,156])
+ actor.hand=null;tone([348,156])
  }else if(s.type==='serve'){
  let idx=orders.findIndex(o=>o.code===h);
  if(idx<0)return say(h&&'asjo'.includes(h[0])?'没有匹配的订单，可以丢到回收桶':'做好餐点再来出餐吧');
@@ -619,7 +646,7 @@ function act(s){
  if(order.bonus&&order.left>=order.life/2){
  seconds+=5;fx.push({x:s.x,y:s.y-30,age:0,label:'+5 秒'})
  }
- if(order.id===pinned)pinned=null;score+=reward;served++;customer++;p.hand=null;
+ if(order.id===pinned)pinned=null;score+=reward;served++;customer++;actor.hand=null;
  fx.push({x:s.x,y:s.y-80,age:0,label:'+'+reward});burst(s.x,s.y-40,16);tone([523,659,784,1047],.08);newOrder();
  if(served>=levels[level].goal)finish(true)
  }else{
@@ -627,19 +654,20 @@ function act(s){
  if(!h){
  if(!s.contents)return say(prefix==='j'?'把整颗水果放进果汁机':'先把切好的食材放进'+name);
  if(s.cook>0)return say(machine.busy+'，可以先去备菜');
- p.hand=prefix+s.contents;s.contents='';tone([659,880]);return
+ actor.hand=prefix+s.contents;s.contents='';tone([659,880]);return
  }
  if(!['r','c'].includes(h[0]))return say('端到右边绿色出餐台');
  if(h[0]==='r'&&prefix!=='j')return say('先去上方的砧板切菜');
  if(h[0]==='c'&&prefix==='j')return say('果汁机要用整颗水果');
  const mix=[...s.contents+k].sort().join('');
  if(!dishes[prefix+mix])return say(s.contents.includes(k)?'每种食材只放一份':'配料不匹配，点菜谱查看做法');
- s.contents=mix;p.hand=null;s.cook=time;burst(s.x,s.y-15,5);tone(time?[294,440,588]:[633,890],.06)
+ s.contents=mix;actor.hand=null;s.cook=time;burst(s.x,s.y-15,5);tone(time?[294,440,588]:[633,890],.06)
 
  }
 }
 function finish(win){
- mode=win?'win':'lose';keys={};job=auto=null;p.moving=false;
+ mode=win?'win':'lose';keys={};
+ for(const cook of crew){cook.job=cook.auto=null;cook.moving=false}
  if(win){
  let n=1+(seconds>=levels[level].limit*.18)+(seconds>=levels[level].limit*.4);
  stars[level]=Math.max(stars[level],n);p.result=n;
@@ -671,7 +699,7 @@ function suggest(){
  const next=[...want].find(k=>!slot.contents.includes(k));
  return list('supply').find(s=>s.k===next)
  }
- if(h[0]==='r'&&prefix!=='j')return list('cut').sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
+ if(h[0]==='r'&&prefix!=='j')return list('cut').filter(s=>!crew.some(c=>c!==p&&(c.job?.s===s||c.auto?.s===s))).sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
  return slot
  }
  if(!h)return wait||kitchen.find(s=>s.contents);
@@ -707,27 +735,34 @@ function update(dt){
  if(!s.cook){burst(s.x,s.y-40);tone([880,1175],.12)}
  }
  }
- if(job){
- let before=Math.floor(job.elapsed*5);job.elapsed+=dt;
- if(Math.floor(job.elapsed*5)>before){tone([190+before*18],.05,'triangle');burst(job.s.x,job.s.y,3)}
- if(job.elapsed>=job.duration){p.hand='c'+p.hand[1];job=null;p.dy=1;tone([660,750],.06)}
- return
- }
- let dx=+(keys.d||keys.arrowright||false)-(keys.a||keys.arrowleft||false),dy=+(keys.s||keys.arrowdown||false)-(keys.w||keys.arrowup||false);
- if(dx||dy)auto=null;
- if(auto){dx=auto.x-p.x;dy=auto.y-p.y}
- let len=Math.hypot(dx,dy);p.moving=len>.01;p.cool=Math.max(0,p.cool-dt);p.dash=Math.max(0,p.dash-dt);
- if(p.moving){
- startSession();p.dx=dx/len;p.dy=dy/len;
- let step=dt*(p.dash?884:326);
- if(auto)step=Math.min(step,len);
- p.x=clamp(p.x+step*p.dx,365,1075);p.y=clamp(p.y+step*p.dy,345,620);
- if(p.dash&&Math.random()<.5)fx.push({x:p.x,y:p.y,age:.25,i:1,vx:0,vy:-25})
- }
- if(auto&&distance(p.x,p.y,auto.x,auto.y)<.5){
- let s=auto.s;auto=null;p.moving=false;if(s)act(s)
+ for(const cook of crew){
+ stepChef(cook,dt,cook===p?keys:{});
+ if(mode!=='play')break
  }
  focus=near()
+}
+function stepChef(actor,dt,input){
+ if(actor.job){
+ let before=Math.floor(actor.job.elapsed*5);actor.job.elapsed+=dt;
+ if(Math.floor(actor.job.elapsed*5)>before){tone([190+before*18],.05,'triangle');burst(actor.job.s.x,actor.job.s.y,3)}
+ if(actor.job.elapsed>=actor.job.duration){actor.hand='c'+actor.hand[1];actor.job=null;actor.dy=1;tone([660,750],.06)}
+ return
+ }
+ let dx=+(input.d||input.arrowright||false)-(input.a||input.arrowleft||false),dy=+(input.s||input.arrowdown||false)-(input.w||input.arrowup||false);
+ if(dx||dy)actor.auto=null;
+ if(actor.auto){dx=actor.auto.x-actor.x;dy=actor.auto.y-actor.y}
+ let len=Math.hypot(dx,dy);actor.moving=len>.01;actor.cool=Math.max(0,actor.cool-dt);actor.dash=Math.max(0,actor.dash-dt);
+ if(actor.moving){
+ startSession();actor.dx=dx/len;actor.dy=dy/len;
+ let step=dt*(actor.dash?884:326);
+ if(actor.auto)step=Math.min(step,len);
+ actor.x=clamp(actor.x+step*actor.dx,365,1075);actor.y=clamp(actor.y+step*actor.dy,345,620);
+ if(actor.dash&&Math.random()<.5)fx.push({x:actor.x,y:actor.y,age:.25,i:1,vx:0,vy:-25})
+ }
+ if(actor.auto&&distance(actor.x,actor.y,actor.auto.x,actor.auto.y)<.5){
+ let s=actor.auto.s;actor.auto=null;actor.moving=false;if(s)act(s,actor)
+ }
+
 }
 
 // Only the public game contacts the live service. Offline copies and dashboard previews stay local.
@@ -820,7 +855,9 @@ async function refreshRelease(){
  });
  if(!valid)return;
  nextRelease=incoming;
- if(!started&&!auto&&mode==='play'&&!Object.values(keys).some(Boolean))init(level)
+ if(!started&&!crew.some(c=>c.auto)&&mode==='play'&&!Object.values(keys).some(Boolean)){
+ const active=crew.indexOf(p);init(level);p=crew[active]
+ }
  }catch{/* Keep the bundled levels available on unreliable connections. */}
 }
 
@@ -869,7 +906,7 @@ async function openRecovery(){
  function trap(e){e.stopPropagation();if(e.key==='Escape')close()}
  window.addEventListener('keydown',trap,true);get('.back').onclick=close;
  const scores=stars.slice(),bests=scores.join(''),cleared=scores.filter(Boolean).length;
- get('.summary').textContent='本机通关 '+cleared+' / 10　·　共 '+scores.reduce((a,b)=>a+b,0)+' 颗星';
+ get('.summary').textContent='本机通关 '+cleared+' / '+scores.length+'　·　共 '+scores.reduce((a,b)=>a+b,0)+' 颗星';
  scores.forEach((n,i)=>{
  const tile=document.createElement('div'),mark=document.createElement('b');
  tile.textContent='第 '+(i+1)+' 关';mark.textContent='★'.repeat(n)+'☆'.repeat(3-n);
@@ -921,7 +958,7 @@ function pill(text,x,y,bg=cream,fg=ink,size=18){
 }
 function guide(){
  const s=suggest();
- if(job||!s||s.cook>0&&!p.hand)return null;
+ if(p.job||!s||s.cook>0&&!p.hand)return null;
  let [dx,dy,a]=s.type==='serve'?[-82,0,0]:s.y<250?[0,99,-Math.PI/2]:s.y>600?[0,98,-Math.PI/2]:[80,0,Math.PI];
  let pulse=4*Math.sin(t*5);
  return {x:s.x+dx+pulse*Math.cos(a),y:s.y+dy+pulse*Math.sin(a),a,s}
@@ -948,13 +985,14 @@ function work(){
  if(s.cook)bar(x-40,y+32,80,1-s.cook/machines[s.type].time,10)
  }
  if(s.type==='serve')for(let i=0;i<2;i++)arrow(x-15+i*28+Math.sin(t*4)*4,y+2,1,0);
- if(s===focus||s===hover||s===auto?.s){
+ if(s===focus||s===hover||s===p.auto?.s){
  rect(x-53,y-40,106,83,9,null,'#cd7705',8);
  rect(x-53,y-40,106,83,9,null,'#fff36b',5)
  }
- if(s===job?.s){
- at(x,y-6,1,0,()=>{food[p.hand[1]]();at(18,-14+Math.sin(t*31)*8,1,.4,()=>{rect(-23,-9,38,18,4,'#cdebed',ink,3);rect(8,-9,22,7,3,ink)})});
- bar(x-47,y-61,94,job.elapsed/job.duration)
+ const prep=crew.find(a=>a.job?.s===s);
+ if(prep){
+ at(x,y-6,1,0,()=>{food[prep.hand[1]]();at(18,-14+Math.sin(t*31)*8,1,.4,()=>{rect(-23,-9,38,18,4,'#cdebed',ink,3);rect(8,-9,22,7,3,ink)})});
+ bar(x-47,y-61,94,prep.job.elapsed/prep.job.duration)
  }
  }
  guest(1295,529,customer,t);
@@ -965,10 +1003,22 @@ function work(){
  txt(tag,s.x,s.y+63,16,'#fff6d6')
  }
  }
- if(auto){oval(auto.x,auto.y,21,10,null,'#fffbdd',3);oval(auto.x,auto.y,6,3,'#fff')}
- chef(p,t);
+ for(const a of crew){
+ if(a.auto){oval(a.auto.x,a.auto.y,21,10,null,a===p?'#fffbe1':'#844e35',3);oval(a.auto.x,a.auto.y,6,3,white)}
+ }
+ if(crew.length>1){
+ oval(p.x,p.y,55,19,'#ffee7699','#613720',9);
+ oval(p.x,p.y,55,19,null,'#fff332',6)
+ }
+ for(const a of [...crew].sort((a,b)=>a.y-b.y))chef(a,t);
+ if(crew.length>1){
+ const side=p.x>985?-1:1;
+ at(p.x+side*53,p.y-96+Math.sin(t*5)*3,1,0,()=>{
+ circle(0,0,18,'#21a579',ink,3);stroke('M-9 0L-3 6L9-7',white,5)
+ })
+ }
  if(target)arrow(target.x,target.y,1.06,target.a,'#ffde49');
- if(!job){
+ if(!p.job){
  let s=hover||focus;
  if(s){
  let x=s.x,y=s.y;
@@ -1036,7 +1086,7 @@ function sign(){
  box(-137,21,274,70,17,grad(21,70,'#ffcd76','#e48a42'),'#9f542a');
  rect(-130,28,260,55,12,null,'#ffde91',3);
  for(let x of [-116,116])circle(x,54,4,line,ink,2);
- txt('第 '+(level+1)+' 关',-68,55,level===9?19:22,ink);
+ txt('第 '+(level+1)+' 关',-68,55,level>=9?19:22,ink);
  rect(-21,39,3,30,1,'#9f542a');
  txt(levels[level].title,47,55,26,ink);
  rect(-88,82,176,42,20,'#763e26',ink,3);
@@ -1047,6 +1097,31 @@ function sign(){
 function key(x,y,k,w){
  rect(x-w/2,y-15,w,33,7,'#cea575');rect(x-w/2,y-16,w,29,7,'#fff4d9');
  txt(k,x,y-1,17)
+}
+function selectChef(a){
+ if(p===a)return;
+ p=a;keys={};focus=near();note=hover=null;
+ tone(a.partner?[523,698]:[698,880],.055)
+}
+function chefControls(y){
+ const cx=uiW/2;
+ rect(cx-151,y-33,302,68,25,'#492619ef',ink,3);
+ txt('点小厨切换',cx,y-12,23,'#ffea82');
+ txt('点地面移动 · 点工作台操作',cx,y+14,18,cream);
+ crew.forEach((a,i)=>{
+ const x=cx+(i?276:-276),active=a===p,h=a.hand;
+ const status=a.job?'切菜中':h?(dishes[h]||(h[0]==='c'?'已切':'')+names[h[1]]):a.auto?'赶路中':'空手';
+ box(x-108,y-39,216,78,25,active?'#ffe171':'#fff4da',active?'#f09a32':'#ca8856');
+ at(x-66,y+35,.50,0,()=>chef({x:0,y:0,dx:0,dy:1,partner:a.partner},1));
+ txt(i?'小熊':'兔兔',x+7,y-13,22);
+ txt(status,x+19,y+14,19,line);
+ if(active){
+ circle(x+74,y-11,18,'#138867',ink,2.5);
+ at(x+74,y-11,1,0,()=>stroke('M-9 0L-3 6L9-7',white,5))
+ }
+ if(a.job)bar(x-33,y+27,105,a.job.elapsed/a.job.duration,9);
+ add(x-115,y-47,230,96,()=>selectChef(a))
+ })
 }
 function hud(){
  orders.forEach((o,i)=>receipt(o,97+i*156));sign();
@@ -1060,15 +1135,20 @@ function hud(){
  box(28,y-29,135,58,27,'#ffda72');
  at(64,y,.83,0,book);txt('菜谱',120,y+1,22);add(25,y-31,140,69,()=>menu('help'));
  if(hosted&&!started&&mode==='play'){
- const w=164;box(uiW-270,y-23,w,46,20,cream,'#d99c54',3);
- txt('匿名统计 '+(telemetry?'已开':'已关'),uiW-188,y,18);
- add(uiW-270,y-23,w,50,switchStats)
+ const x=uiW-262;
+ box(x,y-24,160,48,20,cream,'#d99c54',3);
+ txt('匿名统计 '+(telemetry?'已开':'已关'),x+80,y,18);
+ add(x,y-30,160,64,switchStats)
  }
  icon(uiW-60,y,30,soundIcon,()=>{sound=!sound;audioOn();tone([523,784])});
- at(uiW/2,y,1,0,()=>{
+ if(crew.length>1)chefControls(y);
+ else at(uiW/2,y,1,0,()=>{
  rect(-355,-29,710,59,27,'#422c21e8','#381f1bd9',3);
  if(!started&&level>=3){
  at(-302,0,.75,0,book);txt(levels[level].intro,20,1,22,cream);return
+ }
+ if(portrait||width<1100||window.matchMedia?.('(pointer: coarse)').matches){
+ txt('点地面移动　·　点工作台操作　·　点顶部关卡牌选关',0,1,22,cream);return
  }
  key(-275,0,'W A S D',93);txt('移动',-193,1,19,cream);
  key(-93,0,'Space',85);txt('互动',-18,1,19,cream);
@@ -1077,7 +1157,11 @@ function hud(){
  });
  if(note&&note.end>t)pill(note.msg,uiW/2,uiH-115,'#fff5d6',ink,21)
 }
-function menu(next){mode=next;keys={};p.moving=false;hover=null}
+let levelPage=0;
+function menu(next){
+ if(next==='levels')levelPage=Math.floor(level/10);
+ mode=next;keys={};hover=null
+}
 function button(x,y,w,label,fn,primary=false){
  box(x-w/2,y-27,w,54,22,primary?'#62d496':'#ffdc89',primary?'#328769':'#d88837',3.5);
  txt(label,x,y+1,22);
@@ -1087,7 +1171,7 @@ function panel(){
  rect(0,0,uiW,uiH,0,'#26162295');
  at(uiW/2,uiH/2,1,0,()=>{
  let win=mode==='win',end=win||mode==='lose',help=mode==='help',choose=mode==='levels';
- let h=help?514:choose?638:hosted&&mode==='pause'?490:390,w=help?806:choose?940:540;
+ let h=help?514:choose?714:hosted&&mode==='pause'?490:390,w=help?806:choose?940:540;
  box(-w/2,-h/2,w,h,32,'#fff3d5','#e09047',5);
  rect(-w/2+12,-h/2+12,w-24,h-24,23,null,'#eaba7d',3);
  let title={pause:'休息一下',help:'今日菜谱',levels:'选择关卡',win:level===levels.length-1?'小灶大厨！':'营业成功！',lose:'打烊啦'}[mode];
@@ -1101,14 +1185,17 @@ function panel(){
  });
  stroke('M-299-26H299','#d6a064',2);
  txt(levels[level].intro,0,5,22);
- txt('点订单可让黄箭头优先引导。点工作台即可自动走过去操作。',0,50,19,line);
+ txt(crew.length>1?'点小厨或底部头像换人。换人后，原来的小厨会继续走路或切菜。':'点订单可让黄箭头优先引导。点工作台即可自动走过去操作。',0,50,19,line);
  txt('多种食材放进同一台设备，做好后空手再点一次取餐。',0,85,19,line);
  txt(levels[level].bonus?'带 +5s 的订单，耐心条剩一半以上时送达可加 5 秒。':'送到右侧绿色出餐台。订单进度条耗尽后会换单。',0,120,19,line);
  txt('本关目标  '+levels[level].limit+' 秒内送出 '+levels[level].goal+' 份餐点',0,157,20);
  button(0,205,210,'回到厨房',()=>menu('play'),true)
  }else if(choose){
+ button(-206,-260,365,'1–10  ·  单厨厨房',()=>levelPage=0,levelPage===0);
+ button(206,-260,365,'11–20  ·  双厨搭档',()=>levelPage=1,levelPage===1);
  levels.forEach((l,i)=>{
- const x=i%2?223:-223,y=-208+Math.floor(i/2)*96;
+ if(Math.floor(i/10)!==levelPage)return;
+ const x=i%2?223:-223,y=-172+Math.floor(i%10/2)*93;
  at(x,y,1,0,()=>{
  box(-210,-39,420,78,18,i===level?'#ffe395':'#fff8e8',i===level?'#db8a31':'#dbad71',3);
  circle(-172,0,26,gardens[i]?.[2]||['#7abc55','#ffac42','#4576ad'][i],ink,3);
@@ -1120,9 +1207,9 @@ function panel(){
  });
  add(uiW/2+x-210,uiH/2+y-39,420,81,()=>{if(i===level&&previous!=='win'&&previous!=='lose')menu('play');else init(i)})
  });
- star(-365,255,20);txt(stars.reduce((a,b)=>a+b,0)+' / '+levels.length*3,-298,256,23);
- if(hosted)button(290,255,210,'同步成绩',openRecovery,true);
- button(0,255,200,'返回',()=>menu(previous||'play'))
+ star(-365,283,20);txt(stars.reduce((a,b)=>a+b,0)+' / '+levels.length*3,-298,284,23);
+ if(hosted)button(290,283,210,'同步成绩',openRecovery,true);
+ button(0,283,200,'返回',()=>menu(previous||'play'))
  }else if(end){
  if(win){for(let j=0;j<3;j++)star((j-1)*84,j===1?-82:-64,j===1?45:36,j<p.result?gold:'#ccad85',ink,4)}
  else txt('再试一次，留意黄色箭头的提示。',0,-65,23)
@@ -1157,19 +1244,34 @@ function pick(e){
  let hint=guide();
  if(!s&&hint&&distance(x,y,hint.x,hint.y)<30)s=hint.s;
  if(s&&s.x===272)s=stations.filter(a=>a.x===272).sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];
- return {b,s,x,y}
+ // Hit the face or apron directly. Keep the center of each worktop accessible.
+ const who=crew.length>1&&crew.slice().sort((a,b)=>b.y-a.y).find(a=>
+ Math.abs(x-a.x)<=56&&y>=a.y-136&&y<=a.y+9&&(!s||Math.abs(x-s.x)>48||Math.abs(y-s.y)>43));
+ return {b,s,x,y,who}
 }
 canvas.addEventListener('pointermove',e=>{
- let {b,s}=pick(e);hover=mode==='play'&&!b?s:null;canvas.style.cursor=b||hover?'pointer':'default'
+ let {b,s,who}=pick(e);hover=mode==='play'&&!b&&!who?s:null;canvas.style.cursor=b||hover||who?'pointer':'default'
 });
 canvas.addEventListener('pointerleave',()=>hover=null);
 canvas.addEventListener('pointerdown',e=>{
- audioOn();let {b,s,x,y}=pick(e);hover=null;
+ audioOn();let {b,s,x,y,who}=pick(e);hover=null;
  if(b){tone([564],.04);if(mode!=='levels')previous=mode;b.run();draw();return}
  if(mode!=='play')return;
- if(job&&s===job.s)return;
- if(s){auto={x:s.ax,y:s.ay,s};if(distance(p.x,p.y,s.ax,s.ay)<45)act(s)}
- else if(x>=323&&x<=1117&&y>283&&y<656)auto={x:clamp(x,365,1075),y:clamp(y+18,345,620)}
+ if(who){selectChef(who);draw();return}
+ if(p.job&&s===p.job.s)return;
+ if(!s&&(x<323||x>1117||y<=283||y>=656))return;
+ const other=crew.find(a=>a!==p);
+ if(s?.type==='cut'&&(other?.job?.s===s||other?.auto?.s===s)){
+ say('这块砧板正忙，点另一块砧板');return
+ }
+ let tx=s?s.ax:clamp(x,365,1075),ty=s?s.ay:clamp(y+18,345,620);
+ // Stand side by side at a shared device, even when both chefs are still en route.
+ const occupied=other?.auto||other;
+ if(occupied&&Math.abs(occupied.x-tx)<90&&Math.abs(occupied.y-ty)<82){
+ tx=occupied.x+(occupied.x<720?96:-96)
+ }
+ p.auto={x:tx,y:ty,s};
+ if(s&&!p.job&&distance(p.x,p.y,tx,ty)<45)act(s)
 });
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return;
@@ -1183,8 +1285,8 @@ window.addEventListener('keydown',e=>{
  if(k==='h'&&['play','help'].includes(mode)){menu(mode==='help'?'play':'help');return}
  if(mode!=='play'){if(k==='enter'){if(mode==='win'&&level<levels.length-1)init(level+1);else if(mode==='lose'||mode==='win')init(level);else if(mode==='levels')menu(previous);else menu('play')}return}
  keys[k]=true;
- if(k===' '&&!job){let s=near();if(s)act(s);else say('靠近工作台，或直接点按它')}
- if(k==='shift'&&!job&&!p.cool){p.dash=.155;p.cool=.65;tone([440,610],.04)}
+ if(k===' '&&!p.job){let s=near();if(s)act(s);else say('靠近工作台，或直接点按它')}
+ if(k==='shift'&&!p.job&&!p.cool){p.dash=.155;p.cool=.65;tone([440,610],.04)}
 });
 window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 window.addEventListener('resize',resize);

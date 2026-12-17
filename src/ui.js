@@ -14,7 +14,7 @@ function pill(text,x,y,bg=cream,fg=ink,size=18){
 }
 function guide(){
  const s=suggest();
- if(job||!s||s.cook>0&&!p.hand)return null;
+ if(p.job||!s||s.cook>0&&!p.hand)return null;
  let [dx,dy,a]=s.type==='serve'?[-82,0,0]:s.y<250?[0,99,-Math.PI/2]:s.y>600?[0,98,-Math.PI/2]:[80,0,Math.PI];
  let pulse=4*Math.sin(t*5);
  return {x:s.x+dx+pulse*Math.cos(a),y:s.y+dy+pulse*Math.sin(a),a,s}
@@ -41,13 +41,14 @@ function work(){
  if(s.cook)bar(x-40,y+32,80,1-s.cook/machines[s.type].time,10)
  }
  if(s.type==='serve')for(let i=0;i<2;i++)arrow(x-15+i*28+Math.sin(t*4)*4,y+2,1,0);
- if(s===focus||s===hover||s===auto?.s){
+ if(s===focus||s===hover||s===p.auto?.s){
  rect(x-53,y-40,106,83,9,null,'#cd7705',8);
  rect(x-53,y-40,106,83,9,null,'#fff36b',5)
  }
- if(s===job?.s){
- at(x,y-6,1,0,()=>{food[p.hand[1]]();at(18,-14+Math.sin(t*31)*8,1,.4,()=>{rect(-23,-9,38,18,4,'#cdebed',ink,3);rect(8,-9,22,7,3,ink)})});
- bar(x-47,y-61,94,job.elapsed/job.duration)
+ const prep=crew.find(a=>a.job?.s===s);
+ if(prep){
+ at(x,y-6,1,0,()=>{food[prep.hand[1]]();at(18,-14+Math.sin(t*31)*8,1,.4,()=>{rect(-23,-9,38,18,4,'#cdebed',ink,3);rect(8,-9,22,7,3,ink)})});
+ bar(x-47,y-61,94,prep.job.elapsed/prep.job.duration)
  }
  }
  guest(1295,529,customer,t);
@@ -58,10 +59,22 @@ function work(){
  txt(tag,s.x,s.y+63,16,'#fff6d6')
  }
  }
- if(auto){oval(auto.x,auto.y,21,10,null,'#fffbdd',3);oval(auto.x,auto.y,6,3,'#fff')}
- chef(p,t);
+ for(const a of crew){
+ if(a.auto){oval(a.auto.x,a.auto.y,21,10,null,a===p?'#fffbe1':'#844e35',3);oval(a.auto.x,a.auto.y,6,3,white)}
+ }
+ if(crew.length>1){
+ oval(p.x,p.y,55,19,'#ffee7699','#613720',9);
+ oval(p.x,p.y,55,19,null,'#fff332',6)
+ }
+ for(const a of [...crew].sort((a,b)=>a.y-b.y))chef(a,t);
+ if(crew.length>1){
+ const side=p.x>985?-1:1;
+ at(p.x+side*53,p.y-96+Math.sin(t*5)*3,1,0,()=>{
+ circle(0,0,18,'#21a579',ink,3);stroke('M-9 0L-3 6L9-7',white,5)
+ })
+ }
  if(target)arrow(target.x,target.y,1.06,target.a,'#ffde49');
- if(!job){
+ if(!p.job){
  let s=hover||focus;
  if(s){
  let x=s.x,y=s.y;
@@ -129,7 +142,7 @@ function sign(){
  box(-137,21,274,70,17,grad(21,70,'#ffcd76','#e48a42'),'#9f542a');
  rect(-130,28,260,55,12,null,'#ffde91',3);
  for(let x of [-116,116])circle(x,54,4,line,ink,2);
- txt('第 '+(level+1)+' 关',-68,55,level===9?19:22,ink);
+ txt('第 '+(level+1)+' 关',-68,55,level>=9?19:22,ink);
  rect(-21,39,3,30,1,'#9f542a');
  txt(levels[level].title,47,55,26,ink);
  rect(-88,82,176,42,20,'#763e26',ink,3);
@@ -140,6 +153,31 @@ function sign(){
 function key(x,y,k,w){
  rect(x-w/2,y-15,w,33,7,'#cea575');rect(x-w/2,y-16,w,29,7,'#fff4d9');
  txt(k,x,y-1,17)
+}
+function selectChef(a){
+ if(p===a)return;
+ p=a;keys={};focus=near();note=hover=null;
+ tone(a.partner?[523,698]:[698,880],.055)
+}
+function chefControls(y){
+ const cx=uiW/2;
+ rect(cx-151,y-33,302,68,25,'#492619ef',ink,3);
+ txt('点小厨切换',cx,y-12,23,'#ffea82');
+ txt('点地面移动 · 点工作台操作',cx,y+14,18,cream);
+ crew.forEach((a,i)=>{
+ const x=cx+(i?276:-276),active=a===p,h=a.hand;
+ const status=a.job?'切菜中':h?(dishes[h]||(h[0]==='c'?'已切':'')+names[h[1]]):a.auto?'赶路中':'空手';
+ box(x-108,y-39,216,78,25,active?'#ffe171':'#fff4da',active?'#f09a32':'#ca8856');
+ at(x-66,y+35,.50,0,()=>chef({x:0,y:0,dx:0,dy:1,partner:a.partner},1));
+ txt(i?'小熊':'兔兔',x+7,y-13,22);
+ txt(status,x+19,y+14,19,line);
+ if(active){
+ circle(x+74,y-11,18,'#138867',ink,2.5);
+ at(x+74,y-11,1,0,()=>stroke('M-9 0L-3 6L9-7',white,5))
+ }
+ if(a.job)bar(x-33,y+27,105,a.job.elapsed/a.job.duration,9);
+ add(x-115,y-47,230,96,()=>selectChef(a))
+ })
 }
 function hud(){
  orders.forEach((o,i)=>receipt(o,97+i*156));sign();
@@ -153,15 +191,20 @@ function hud(){
  box(28,y-29,135,58,27,'#ffda72');
  at(64,y,.83,0,book);txt('菜谱',120,y+1,22);add(25,y-31,140,69,()=>menu('help'));
  if(hosted&&!started&&mode==='play'){
- const w=164;box(uiW-270,y-23,w,46,20,cream,'#d99c54',3);
- txt('匿名统计 '+(telemetry?'已开':'已关'),uiW-188,y,18);
- add(uiW-270,y-23,w,50,switchStats)
+ const x=uiW-262;
+ box(x,y-24,160,48,20,cream,'#d99c54',3);
+ txt('匿名统计 '+(telemetry?'已开':'已关'),x+80,y,18);
+ add(x,y-30,160,64,switchStats)
  }
  icon(uiW-60,y,30,soundIcon,()=>{sound=!sound;audioOn();tone([523,784])});
- at(uiW/2,y,1,0,()=>{
+ if(crew.length>1)chefControls(y);
+ else at(uiW/2,y,1,0,()=>{
  rect(-355,-29,710,59,27,'#422c21e8','#381f1bd9',3);
  if(!started&&level>=3){
  at(-302,0,.75,0,book);txt(levels[level].intro,20,1,22,cream);return
+ }
+ if(portrait||width<1100||window.matchMedia?.('(pointer: coarse)').matches){
+ txt('点地面移动　·　点工作台操作　·　点顶部关卡牌选关',0,1,22,cream);return
  }
  key(-275,0,'W A S D',93);txt('移动',-193,1,19,cream);
  key(-93,0,'Space',85);txt('互动',-18,1,19,cream);
@@ -170,7 +213,11 @@ function hud(){
  });
  if(note&&note.end>t)pill(note.msg,uiW/2,uiH-115,'#fff5d6',ink,21)
 }
-function menu(next){mode=next;keys={};p.moving=false;hover=null}
+let levelPage=0;
+function menu(next){
+ if(next==='levels')levelPage=Math.floor(level/10);
+ mode=next;keys={};hover=null
+}
 function button(x,y,w,label,fn,primary=false){
  box(x-w/2,y-27,w,54,22,primary?'#62d496':'#ffdc89',primary?'#328769':'#d88837',3.5);
  txt(label,x,y+1,22);
@@ -180,7 +227,7 @@ function panel(){
  rect(0,0,uiW,uiH,0,'#26162295');
  at(uiW/2,uiH/2,1,0,()=>{
  let win=mode==='win',end=win||mode==='lose',help=mode==='help',choose=mode==='levels';
- let h=help?514:choose?638:hosted&&mode==='pause'?490:390,w=help?806:choose?940:540;
+ let h=help?514:choose?714:hosted&&mode==='pause'?490:390,w=help?806:choose?940:540;
  box(-w/2,-h/2,w,h,32,'#fff3d5','#e09047',5);
  rect(-w/2+12,-h/2+12,w-24,h-24,23,null,'#eaba7d',3);
  let title={pause:'休息一下',help:'今日菜谱',levels:'选择关卡',win:level===levels.length-1?'小灶大厨！':'营业成功！',lose:'打烊啦'}[mode];
@@ -194,14 +241,17 @@ function panel(){
  });
  stroke('M-299-26H299','#d6a064',2);
  txt(levels[level].intro,0,5,22);
- txt('点订单可让黄箭头优先引导。点工作台即可自动走过去操作。',0,50,19,line);
+ txt(crew.length>1?'点小厨或底部头像换人。换人后，原来的小厨会继续走路或切菜。':'点订单可让黄箭头优先引导。点工作台即可自动走过去操作。',0,50,19,line);
  txt('多种食材放进同一台设备，做好后空手再点一次取餐。',0,85,19,line);
  txt(levels[level].bonus?'带 +5s 的订单，耐心条剩一半以上时送达可加 5 秒。':'送到右侧绿色出餐台。订单进度条耗尽后会换单。',0,120,19,line);
  txt('本关目标  '+levels[level].limit+' 秒内送出 '+levels[level].goal+' 份餐点',0,157,20);
  button(0,205,210,'回到厨房',()=>menu('play'),true)
  }else if(choose){
+ button(-206,-260,365,'1–10  ·  单厨厨房',()=>levelPage=0,levelPage===0);
+ button(206,-260,365,'11–20  ·  双厨搭档',()=>levelPage=1,levelPage===1);
  levels.forEach((l,i)=>{
- const x=i%2?223:-223,y=-208+Math.floor(i/2)*96;
+ if(Math.floor(i/10)!==levelPage)return;
+ const x=i%2?223:-223,y=-172+Math.floor(i%10/2)*93;
  at(x,y,1,0,()=>{
  box(-210,-39,420,78,18,i===level?'#ffe395':'#fff8e8',i===level?'#db8a31':'#dbad71',3);
  circle(-172,0,26,gardens[i]?.[2]||['#7abc55','#ffac42','#4576ad'][i],ink,3);
@@ -213,9 +263,9 @@ function panel(){
  });
  add(uiW/2+x-210,uiH/2+y-39,420,81,()=>{if(i===level&&previous!=='win'&&previous!=='lose')menu('play');else init(i)})
  });
- star(-365,255,20);txt(stars.reduce((a,b)=>a+b,0)+' / '+levels.length*3,-298,256,23);
- if(hosted)button(290,255,210,'同步成绩',openRecovery,true);
- button(0,255,200,'返回',()=>menu(previous||'play'))
+ star(-365,283,20);txt(stars.reduce((a,b)=>a+b,0)+' / '+levels.length*3,-298,284,23);
+ if(hosted)button(290,283,210,'同步成绩',openRecovery,true);
+ button(0,283,200,'返回',()=>menu(previous||'play'))
  }else if(end){
  if(win){for(let j=0;j<3;j++)star((j-1)*84,j===1?-82:-64,j===1?45:36,j<p.result?gold:'#ccad85',ink,4)}
  else txt('再试一次，留意黄色箭头的提示。',0,-65,23)
@@ -250,19 +300,34 @@ function pick(e){
  let hint=guide();
  if(!s&&hint&&distance(x,y,hint.x,hint.y)<30)s=hint.s;
  if(s&&s.x===272)s=stations.filter(a=>a.x===272).sort((a,b)=>Math.abs(a.y-y)-Math.abs(b.y-y))[0];
- return {b,s,x,y}
+ // Hit the face or apron directly. Keep the center of each worktop accessible.
+ const who=crew.length>1&&crew.slice().sort((a,b)=>b.y-a.y).find(a=>
+ Math.abs(x-a.x)<=56&&y>=a.y-136&&y<=a.y+9&&(!s||Math.abs(x-s.x)>48||Math.abs(y-s.y)>43));
+ return {b,s,x,y,who}
 }
 canvas.addEventListener('pointermove',e=>{
- let {b,s}=pick(e);hover=mode==='play'&&!b?s:null;canvas.style.cursor=b||hover?'pointer':'default'
+ let {b,s,who}=pick(e);hover=mode==='play'&&!b&&!who?s:null;canvas.style.cursor=b||hover||who?'pointer':'default'
 });
 canvas.addEventListener('pointerleave',()=>hover=null);
 canvas.addEventListener('pointerdown',e=>{
- audioOn();let {b,s,x,y}=pick(e);hover=null;
+ audioOn();let {b,s,x,y,who}=pick(e);hover=null;
  if(b){tone([564],.04);if(mode!=='levels')previous=mode;b.run();draw();return}
  if(mode!=='play')return;
- if(job&&s===job.s)return;
- if(s){auto={x:s.ax,y:s.ay,s};if(distance(p.x,p.y,s.ax,s.ay)<45)act(s)}
- else if(x>=323&&x<=1117&&y>283&&y<656)auto={x:clamp(x,365,1075),y:clamp(y+18,345,620)}
+ if(who){selectChef(who);draw();return}
+ if(p.job&&s===p.job.s)return;
+ if(!s&&(x<323||x>1117||y<=283||y>=656))return;
+ const other=crew.find(a=>a!==p);
+ if(s?.type==='cut'&&(other?.job?.s===s||other?.auto?.s===s)){
+ say('这块砧板正忙，点另一块砧板');return
+ }
+ let tx=s?s.ax:clamp(x,365,1075),ty=s?s.ay:clamp(y+18,345,620);
+ // Stand side by side at a shared device, even when both chefs are still en route.
+ const occupied=other?.auto||other;
+ if(occupied&&Math.abs(occupied.x-tx)<90&&Math.abs(occupied.y-ty)<82){
+ tx=occupied.x+(occupied.x<720?96:-96)
+ }
+ p.auto={x:tx,y:ty,s};
+ if(s&&!p.job&&distance(p.x,p.y,tx,ty)<45)act(s)
 });
 window.addEventListener('keydown',e=>{
  if(e.metaKey||e.ctrlKey||e.altKey)return;
@@ -276,8 +341,8 @@ window.addEventListener('keydown',e=>{
  if(k==='h'&&['play','help'].includes(mode)){menu(mode==='help'?'play':'help');return}
  if(mode!=='play'){if(k==='enter'){if(mode==='win'&&level<levels.length-1)init(level+1);else if(mode==='lose'||mode==='win')init(level);else if(mode==='levels')menu(previous);else menu('play')}return}
  keys[k]=true;
- if(k===' '&&!job){let s=near();if(s)act(s);else say('靠近工作台，或直接点按它')}
- if(k==='shift'&&!job&&!p.cool){p.dash=.155;p.cool=.65;tone([440,610],.04)}
+ if(k===' '&&!p.job){let s=near();if(s)act(s);else say('靠近工作台，或直接点按它')}
+ if(k==='shift'&&!p.job&&!p.cool){p.dash=.155;p.cool=.65;tone([440,610],.04)}
 });
 window.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 window.addEventListener('resize',resize);

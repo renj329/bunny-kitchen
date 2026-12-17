@@ -43,7 +43,7 @@ async function openRecovery(){
  function trap(e){e.stopPropagation();if(e.key==='Escape')close()}
  window.addEventListener('keydown',trap,true);get('.back').onclick=close;
  const scores=stars.slice(),bests=scores.join(''),cleared=scores.filter(Boolean).length;
- get('.summary').textContent='本机通关 '+cleared+' / 10　·　共 '+scores.reduce((a,b)=>a+b,0)+' 颗星';
+ get('.summary').textContent='本机通关 '+cleared+' / '+scores.length+'　·　共 '+scores.reduce((a,b)=>a+b,0)+' 颗星';
  scores.forEach((n,i)=>{
  const tile=document.createElement('div'),mark=document.createElement('b');
  tile.textContent='第 '+(i+1)+' 关';mark.textContent='★'.repeat(n)+'☆'.repeat(3-n);

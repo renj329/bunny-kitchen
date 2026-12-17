@@ -1,6 +1,6 @@
 const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d'),bg=document.createElement('canvas');
 let portrait,pinned,width,height,scale,ratio,stageW,stageH,ux,uiW,uiH;
-let stations=[],orders=[],p,level,mode,seconds,score,served,started,customer,serial,fx=[],note,job,auto,hover,focus,buttons=[],keys={},sound=true,ac,stars,t=0;
+let stations=[],orders=[],p,level,mode,seconds,score,served,started,customer,serial,fx=[],note,crew=[],hover,focus,buttons=[],keys={},sound=true,ac,stars,t=0;
 const names={t:'番茄',l:'生菜',m:'蘑菇',f:'草莓',b:'蓝莓',n:'香蕉'};
 const dishes={
  at:'番茄沙拉',al:'生菜沙拉',alt:'双拼沙拉',st:'番茄浓汤',sm:'蘑菇浓汤',smt:'双鲜浓汤',
@@ -23,7 +23,17 @@ const levels=[
  {title:'雪松暖屋',limit:150,goal:9,menu:['sm','ot','smt','omt','om','st','omt','smt','ot'],intro:'带 +5s 的订单，耐心条剩一半以上时送达可加时。',stock:'tm',line:'soso',patience:42,bonus:true},
  {title:'彩虹果园',limit:140,goal:10,menu:['jbf','jbn','jbfn','jfn','jb','jbfn','jbf','jfn','jbfn','jbn'],intro:'彩虹果汁要三种水果，放进同一台果汁机。',stock:'bfn',line:'jjj',patience:31,bonus:true},
  {title:'萤火野餐',limit:160,goal:10,menu:['alt','omt','sm','at','smt','om','alt','smt','omt','at'],intro:'分清餐盘、烤箱和汤锅，优先做加时订单。',stock:'mlt',line:'aoss',patience:39,night:true,bonus:true},
- {title:'星光盛宴',limit:175,goal:12,menu:['jf','alt','smt','omt','of','sm','alt','jf','omt','smt','of','alt'],intro:'草莓在上方。直接榨汁，或切好后烤成吐司。',stock:'tlmf',line:'ajos',patience:36,night:true,bonus:true}
+ {title:'星光盛宴',limit:175,goal:12,menu:['jf','alt','smt','omt','of','sm','alt','jf','omt','smt','of','alt'],intro:'草莓在上方。直接榨汁，或切好后烤成吐司。',stock:'tlmf',line:'ajos',patience:36,night:true,bonus:true},
+ {title:'搭档初遇',limit:135,goal:8,menu:['at','al','alt','alt','al','at','alt','alt'],intro:'点兔兔或小熊换人，试试一人切一种菜。',stock:'tl',line:'a-a',patience:53},
+ {title:'缤纷花园',limit:125,goal:10,menu:['jf','jn','jfn','jbf','jbn','jbfn','jbf','jfn','jbfn','jbn'],intro:'两人各拿一种水果，放进同一台果汁机。',stock:'fnb',line:'jjj',patience:40},
+ {title:'栗林汤屋',limit:155,goal:10,menu:['sm','st','smt','omt','om','ot','smt','omt','smt','ot'],intro:'一人照看汤锅，另一人备料烤吐司。',stock:'mt',line:'ssoo',patience:45},
+ {title:'花田早茶',limit:150,goal:11,menu:['of','jfn','ofn','jn','on','jf','ofn','jfn','on','ofn','jfn'],intro:'果汁用整颗水果，吐司的水果先切好。',stock:'nf',line:'ojjo',patience:40,bonus:true},
+ {title:'溪畔午市',limit:165,goal:12,menu:['al','st','alt','om','smt','omt','alt','smt','om','omt','alt','st'],intro:'两块砧板可以同时切菜，别忘了取汤。',stock:'ltm',line:'asoa',patience:40,bonus:true},
+ {title:'莓果夜航',limit:160,goal:12,menu:['jbf','ofn','jbn','on','jbfn','of','jbf','ofn','jbfn','jbn','ofn','jbfn'],intro:'小熊负责烤面包，兔兔收集三色水果。',stock:'bnf',line:'jojo',patience:35,bonus:true,night:true},
+ {title:'枫叶小站',limit:175,goal:13,menu:['jn','smt','omt','on','sm','ot','omt','smt','on','jn','smt','omt','ot'],intro:'香蕉可以榨汁，也能切片做香蕉吐司。',stock:'tnm',line:'sjos',patience:36,bonus:true},
+ {title:'蓝莓湖畔',limit:175,goal:14,menu:['jbf','alt','of','jb','at','ot','alt','jbf','ot','of','jbf','alt','jb','ot'],intro:'草莓在上方，两位小厨可共用餐盘。',stock:'bltf',line:'oajj',patience:34,bonus:true},
+ {title:'流萤灯会',limit:185,goal:14,menu:['smt','jfn','ofn','sm','omt','jf','smt','ofn','omt','jfn','sm','smt','jfn','ofn'],intro:'香蕉在上方，等待烘烤时切换去送汤。',stock:'fmtn',line:'joso',patience:33,bonus:true,night:true},
+ {title:'双星盛宴',limit:200,goal:16,menu:['alt','jn','smt','on','omt','sm','smt','alt','omt','jn','smt','on','alt','sm','omt','smt'],intro:'香蕉在上方，轮流备菜出餐，优先抢加时。',stock:'mltn',line:'asjo',patience:32,bonus:true,night:true}
 ];
 stars=levels.map(()=>0);
 try{
@@ -53,8 +63,10 @@ function background(){
 function init(i){
  applyRelease();session=null;statsNotice='';
  level=i;seconds=levels[i].limit;score=served=serial=0;customer=i;
- p={x:720,y:528,dx:0,dy:1,moving:false,hand:null,dash:0,cool:0};
- pinned=null;orders=[];stations=[];fx=[];started=false;mode='play';job=auto=hover=focus=note=null;keys={};
+ const makeChef=(x,partner=false)=>({x,y:528,partner,dx:0,dy:1,moving:false,hand:null,dash:0,cool:0,job:null,auto:null});
+ crew=i<10?[makeChef(720)]:[makeChef(556),makeChef(884,true)];
+ p=crew[0];
+ pinned=null;orders=[];stations=[];fx=[];started=false;mode='play';hover=focus=note=null;keys={};
  function station(type,col,row,k){
  let x=272+col*112,y=219+row*88;
  stations.push({type,x,y,k,ax:clamp(x,369,1071),ay:row===0?380:row===5?608:y+49,contents:'',cook:0})
@@ -96,19 +108,20 @@ function matching(prefix,items){
  let want=prefix+[...items].sort().join('');
  return orders.some(o=>o.code===want)
 }
-function act(s){
- auto=null;if(job)return;
- let h=p.hand,k=h?.slice(1);startSession();note=null;
+function act(s,actor=p){
+ actor.auto=null;if(actor.job)return;
+ let h=actor.hand,k=h?.slice(1);startSession();note=null;
  if(s.type==='supply'){
  if(h&&h[0]!=='r')return say('手上有菜啦，先放下或丢弃');
- p.hand=h==='r'+s.k?null:'r'+s.k;tone([490,680],.06)
+ actor.hand=h==='r'+s.k?null:'r'+s.k;tone([490,680],.06)
  }else if(s.type==='cut'){
+ if(crew.some(c=>c.job?.s===s))return say('这块砧板正忙，点另一块砧板');
  if(!h||h[0]!=='r')return say('先拿一份新鲜食材');
  if(!levels[level].menu.some(code=>code[0]!=='j'&&code.slice(1).includes(k)))return say('整颗水果直接放进果汁机');
- job={s,elapsed:0,duration:1.05};p.dy=-1;p.dx=0;p.moving=false;keys={};tone([238],.06,'triangle')
+ actor.job={s,elapsed:0,duration:1.05};actor.dy=-1;actor.dx=0;actor.moving=false;if(actor===p)keys={};tone([238],.06,'triangle')
  }else if(s.type==='trash'){
  if(!h)return say('手里没有可丢弃的食物');
- p.hand=null;tone([348,156])
+ actor.hand=null;tone([348,156])
  }else if(s.type==='serve'){
  let idx=orders.findIndex(o=>o.code===h);
  if(idx<0)return say(h&&'asjo'.includes(h[0])?'没有匹配的订单，可以丢到回收桶':'做好餐点再来出餐吧');
@@ -116,7 +129,7 @@ function act(s){
  if(order.bonus&&order.left>=order.life/2){
  seconds+=5;fx.push({x:s.x,y:s.y-30,age:0,label:'+5 秒'})
  }
- if(order.id===pinned)pinned=null;score+=reward;served++;customer++;p.hand=null;
+ if(order.id===pinned)pinned=null;score+=reward;served++;customer++;actor.hand=null;
  fx.push({x:s.x,y:s.y-80,age:0,label:'+'+reward});burst(s.x,s.y-40,16);tone([523,659,784,1047],.08);newOrder();
  if(served>=levels[level].goal)finish(true)
  }else{
@@ -124,19 +137,20 @@ function act(s){
  if(!h){
  if(!s.contents)return say(prefix==='j'?'把整颗水果放进果汁机':'先把切好的食材放进'+name);
  if(s.cook>0)return say(machine.busy+'，可以先去备菜');
- p.hand=prefix+s.contents;s.contents='';tone([659,880]);return
+ actor.hand=prefix+s.contents;s.contents='';tone([659,880]);return
  }
  if(!['r','c'].includes(h[0]))return say('端到右边绿色出餐台');
  if(h[0]==='r'&&prefix!=='j')return say('先去上方的砧板切菜');
  if(h[0]==='c'&&prefix==='j')return say('果汁机要用整颗水果');
  const mix=[...s.contents+k].sort().join('');
  if(!dishes[prefix+mix])return say(s.contents.includes(k)?'每种食材只放一份':'配料不匹配，点菜谱查看做法');
- s.contents=mix;p.hand=null;s.cook=time;burst(s.x,s.y-15,5);tone(time?[294,440,588]:[633,890],.06)
+ s.contents=mix;actor.hand=null;s.cook=time;burst(s.x,s.y-15,5);tone(time?[294,440,588]:[633,890],.06)
 
  }
 }
 function finish(win){
- mode=win?'win':'lose';keys={};job=auto=null;p.moving=false;
+ mode=win?'win':'lose';keys={};
+ for(const cook of crew){cook.job=cook.auto=null;cook.moving=false}
  if(win){
  let n=1+(seconds>=levels[level].limit*.18)+(seconds>=levels[level].limit*.4);
  stars[level]=Math.max(stars[level],n);p.result=n;
@@ -168,7 +182,7 @@ function suggest(){
  const next=[...want].find(k=>!slot.contents.includes(k));
  return list('supply').find(s=>s.k===next)
  }
- if(h[0]==='r'&&prefix!=='j')return list('cut').sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
+ if(h[0]==='r'&&prefix!=='j')return list('cut').filter(s=>!crew.some(c=>c!==p&&(c.job?.s===s||c.auto?.s===s))).sort((a,b)=>Math.abs(p.x-a.x)-Math.abs(p.x-b.x))[0];
  return slot
  }
  if(!h)return wait||kitchen.find(s=>s.contents);
@@ -204,25 +218,32 @@ function update(dt){
  if(!s.cook){burst(s.x,s.y-40);tone([880,1175],.12)}
  }
  }
- if(job){
- let before=Math.floor(job.elapsed*5);job.elapsed+=dt;
- if(Math.floor(job.elapsed*5)>before){tone([190+before*18],.05,'triangle');burst(job.s.x,job.s.y,3)}
- if(job.elapsed>=job.duration){p.hand='c'+p.hand[1];job=null;p.dy=1;tone([660,750],.06)}
- return
- }
- let dx=+(keys.d||keys.arrowright||false)-(keys.a||keys.arrowleft||false),dy=+(keys.s||keys.arrowdown||false)-(keys.w||keys.arrowup||false);
- if(dx||dy)auto=null;
- if(auto){dx=auto.x-p.x;dy=auto.y-p.y}
- let len=Math.hypot(dx,dy);p.moving=len>.01;p.cool=Math.max(0,p.cool-dt);p.dash=Math.max(0,p.dash-dt);
- if(p.moving){
- startSession();p.dx=dx/len;p.dy=dy/len;
- let step=dt*(p.dash?884:326);
- if(auto)step=Math.min(step,len);
- p.x=clamp(p.x+step*p.dx,365,1075);p.y=clamp(p.y+step*p.dy,345,620);
- if(p.dash&&Math.random()<.5)fx.push({x:p.x,y:p.y,age:.25,i:1,vx:0,vy:-25})
- }
- if(auto&&distance(p.x,p.y,auto.x,auto.y)<.5){
- let s=auto.s;auto=null;p.moving=false;if(s)act(s)
+ for(const cook of crew){
+ stepChef(cook,dt,cook===p?keys:{});
+ if(mode!=='play')break
  }
  focus=near()
+}
+function stepChef(actor,dt,input){
+ if(actor.job){
+ let before=Math.floor(actor.job.elapsed*5);actor.job.elapsed+=dt;
+ if(Math.floor(actor.job.elapsed*5)>before){tone([190+before*18],.05,'triangle');burst(actor.job.s.x,actor.job.s.y,3)}
+ if(actor.job.elapsed>=actor.job.duration){actor.hand='c'+actor.hand[1];actor.job=null;actor.dy=1;tone([660,750],.06)}
+ return
+ }
+ let dx=+(input.d||input.arrowright||false)-(input.a||input.arrowleft||false),dy=+(input.s||input.arrowdown||false)-(input.w||input.arrowup||false);
+ if(dx||dy)actor.auto=null;
+ if(actor.auto){dx=actor.auto.x-actor.x;dy=actor.auto.y-actor.y}
+ let len=Math.hypot(dx,dy);actor.moving=len>.01;actor.cool=Math.max(0,actor.cool-dt);actor.dash=Math.max(0,actor.dash-dt);
+ if(actor.moving){
+ startSession();actor.dx=dx/len;actor.dy=dy/len;
+ let step=dt*(actor.dash?884:326);
+ if(actor.auto)step=Math.min(step,len);
+ actor.x=clamp(actor.x+step*actor.dx,365,1075);actor.y=clamp(actor.y+step*actor.dy,345,620);
+ if(actor.dash&&Math.random()<.5)fx.push({x:actor.x,y:actor.y,age:.25,i:1,vx:0,vy:-25})
+ }
+ if(actor.auto&&distance(actor.x,actor.y,actor.auto.x,actor.auto.y)<.5){
+ let s=actor.auto.s;actor.auto=null;actor.moving=false;if(s)act(s,actor)
+ }
+
 }
