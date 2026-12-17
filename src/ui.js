@@ -214,6 +214,7 @@ function panel(){
  add(uiW/2+x-210,uiH/2+y-39,420,81,()=>{if(i===level&&previous!=='win'&&previous!=='lose')menu('play');else init(i)})
  });
  star(-365,255,20);txt(stars.reduce((a,b)=>a+b,0)+' / '+levels.length*3,-298,256,23);
+ if(hosted)button(290,255,210,'同步成绩',openRecovery,true);
  button(0,255,200,'返回',()=>menu(previous||'play'))
  }else if(end){
  if(win){for(let j=0;j<3;j++)star((j-1)*84,j===1?-82:-64,j===1?45:36,j<p.result?gold:'#ccad85',ink,4)}
@@ -221,7 +222,7 @@ function panel(){
  txt('送餐  '+served+' / '+levels[level].goal+'     ·     金币  '+score,0,5,25);
  button(-109,73,190,'重新挑战',()=>init(level));
  button(109,73,190,win&&level<levels.length-1?'下一关':'选择关卡',()=>win&&level<levels.length-1?init(level+1):menu('levels'),true);
- txt(win?'剩余时间达到 40% 可获三星':'可以点按工作台自动走位',0,145,17,line)
+ txt(statsNotice||(win?'剩余时间达到 40% 可获三星':'可以点按工作台自动走位'),0,145,17,line)
  }else{
  txt('第 '+(level+1)+' 关    '+levels[level].title,0,-91,24);
  button(0,-23,335,'继续游戏',()=>menu('play'),true);
@@ -287,6 +288,8 @@ function startLevel(){
  return n>=1&&n<=levels.length?n-1:0
 }
 window.addEventListener('hashchange',()=>init(startLevel()));
-init(startLevel());resize();refreshRelease();let last=performance.now();
+init(startLevel());resize();refreshRelease();
+if(hosted&&new URLSearchParams(window.location.search).get('sync')==='1')openRecovery();
+let last=performance.now();
 function frame(now){let dt=Math.min(.1,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
 requestAnimationFrame(frame);

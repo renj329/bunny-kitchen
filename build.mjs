@@ -1,5 +1,5 @@
 import {readFileSync,writeFileSync} from 'node:fs';
-const code=['art','game','online','ui'].map(n=>readFileSync(new URL('./src/'+n+'.js',import.meta.url),'utf8')).join('\n');
+const code=['art','game','online','recovery','ui'].map(n=>readFileSync(new URL('./src/'+n+'.js',import.meta.url),'utf8')).join('\n');
 writeFileSync(new URL('./index.html',import.meta.url),`<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
 <title>兔兔小灶 · 林间厨房</title>

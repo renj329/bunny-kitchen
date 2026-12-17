@@ -19,15 +19,19 @@ function statsId(){
  const bytes=crypto.getRandomValues(new Uint8Array(16));
  return Array.from(bytes,v=>v.toString(16).padStart(2,'0')).join('')
 }
+function playerId(){
+ let player=localStorage.getItem('bunny-player');
+ if(!/^[0-9a-f]{32}$/.test(player||'')){
+ player=statsId();localStorage.setItem('bunny-player',player)
+ }
+ return player
+}
 function startSession(){
  if(started)return;
  started=true;
  if(!telemetry)return;
  try{
- let player=localStorage.getItem('bunny-player');
- if(!/^[0-9a-f]{32}$/.test(player||'')){
- player=statsId();localStorage.setItem('bunny-player',player)
- }
+ const player=playerId();
  statsNotice='';
  const meta={player,id:statsId(),stage:level+1,version:release};
  session={meta,generation:statsGeneration,ready:send({...meta,type:'start'},statsGeneration)}
@@ -44,7 +48,7 @@ async function send(body,generation){
  const controller=typeof AbortController==='function'?new AbortController():null;
  if(controller)timer=setTimeout(()=>controller.abort(),9000);
  const r=await fetch(endpoint,{method:'POST',credentials:'omit',body:JSON.stringify(body),referrerPolicy:'no-referrer',keepalive:true,signal:controller?.signal});
- if(r.ok){if(session?.meta.id===body.id)statsNotice='';return true}
+ if(r.ok){if(session?.meta.id===body.id)statsNotice=body.type==='finish'?'本局成绩已同步':'';return true}
  // The server rejects a duplicate start with 429. A lost acknowledgement
  // must not prevent the matching finish from being submitted.
  if(body.type==='start'&&r.status===429&&acknowledgementLost)return true;
@@ -59,8 +63,9 @@ async function send(body,generation){
 function endSession(win){
  const round=session;
  if(!telemetry||!round)return;
+ statsNotice='正在同步成绩…';
  const body={...round.meta,type:'finish',score,served,stars:win?p.result:0};
- round.ready.then(ok=>{if(ok&&telemetry&&round.generation===statsGeneration)send(body,round.generation)})
+ round.ready.then(ok=>{if(ok&&telemetry&&round.generation===statsGeneration)send(body,round.generation);else if(!ok&&telemetry&&session===round)statsNotice='本局未同步，请从选关页同步成绩'})
 }
 function applyRelease(){
  if(!nextRelease)return;
